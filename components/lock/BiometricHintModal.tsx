@@ -291,7 +291,6 @@ export function BiometricHintModal({
           <div className="bio-modal__body">
             <div className="bio-modal__notice bio-modal__notice--teal">
               <Shield size={16} className="bio-modal__notice-icon" />
-              Sidik jari disimpan aman di perangkat (tidak dikirim ke server).
               Sesi biometrik aktif hingga browser/tab ditutup.
             </div>
             <Button variant="gold" full onClick={handleRegister}>
@@ -319,8 +318,6 @@ export function BiometricHintModal({
             </div>
             <p className="bio-modal__state-text">
               {mode === 'register' ? 'Menunggu sidik jari…' : 'Verifikasi sidik jari…'}
-              <br />
-              <span className="bio-modal__state-hint">Sentuh sensor sidik jari perangkat Anda</span>
             </p>
           </div>
         )}

@@ -111,16 +111,6 @@ export function LoadingScreen({ onComplete, duration = 700 }: LoadingScreenProps
         <span style={{ color: 'var(--gold)', fontWeight: 800 }}>Aurum</span><span style={{ fontWeight: 500 }}> Vault</span>
       </div>
 
-      {/* Subtitle */}
-      <div style={{
-        fontSize: 'var(--text-sm)',
-        color: 'var(--muted2)',
-        marginTop: 6,
-        animation: 'loadingFadeUp 0.6s ease 0.45s both',
-      }}>
-        Terenkripsi · Sepenuhnya offline
-      </div>
-
       {/* Progress bar */}
       <div style={{
         width: 160, height: 2,

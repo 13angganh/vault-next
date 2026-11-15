@@ -77,9 +77,6 @@ export function BackupReminderModal({ onOpenBackup }: BackupReminderModalProps) 
         <p className="backup-reminder__desc" id="backup-reminder-desc">
           Backup terakhir: <strong>{lastBackupStr}</strong>
         </p>
-        <p className="backup-reminder__desc backup-reminder__hint">
-          Backup rutin melindungi data kamu dari kehilangan yang tidak terduga.
-        </p>
         <div className="backup-reminder__actions">
           <Button variant="ghost" onClick={handleDismiss}>Nanti saja</Button>
           <Button variant="primary" onClick={handleBackupNow} autoFocus>Backup Sekarang</Button>

@@ -25,10 +25,13 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * skema data, kripto, kunci penyimpanan, dan format backup .vault sama dengan v1.11.0
  * sehingga pengguna dan backup lama tetap berfungsi (lihat CHANGELOG.md).
  *
+ * 2.1.0 = MINOR: PIN tetap 6 digit (tanpa tombol Buka), layar PIN tanpa scroll, +31 logo brand,
+ * teks petunjuk umum dihapus. Data, kripto, kunci penyimpanan, dan format backup tidak berubah.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.1.0';
 
 /** Auto-lock default timeout (menit) */
 export const AUTO_LOCK_DEFAULT_MIN = 5;

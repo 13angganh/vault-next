@@ -190,10 +190,25 @@ describe('SettingsView — hero ringkasan "Brankas terlindungi" (pengganti Info 
     expect(screen.getByText('Auto-lock 30 menit')).toBeInTheDocument();
   });
 
-  it('versi aplikasi tampil di footer; footer duplikat lama "100% Offline" tetap tidak ada', () => {
+  it('versi aplikasi tampil di footer (hanya nama + versi); footer duplikat lama "100% Offline" tetap tidak ada', () => {
     renderSettings();
-    expect(screen.getByText(new RegExp(`${APP_NAME} v${APP_VERSION.replace(/\./g, '\\.')} ·`))).toBeInTheDocument();
+    expect(screen.getByText(`${APP_NAME} v${APP_VERSION}`)).toBeInTheDocument();
     expect(screen.queryByText(/100% Offline/)).not.toBeInTheDocument();
+  });
+
+  it('v2.1.0: teks petunjuk umum dihapus (sub-judul hero, deskripsi baris, kalimat footer, petunjuk pilihan navigasi)', () => {
+    renderSettings();
+    for (const t of [
+      'AES-256-GCM · PBKDF2 dua lapis · tanpa server', 'Hanya satu yang tampil', 'Simpan setiap ada perubahan',
+      'Backup, pulihkan, dan pindah antar perangkat', 'Sumber logo dan lisensi aplikasi', 'Buka brankas dengan biometrik',
+    ]) expect(screen.queryByText(t), t).not.toBeInTheDocument();
+    expect(screen.queryByText(/semua data tersimpan di perangkat ini/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/tanpa server/)).not.toBeInTheDocument();
+    fireEvent.click(barisNav('Gaya navigasi'));
+    const sheet = screen.getByRole('dialog', { name: 'Gaya navigasi' });
+    expect(within(sheet).queryByText(/Menu di bagian bawah layar|Menu geser dari kiri/)).not.toBeInTheDocument();
+    expect(within(sheet).getByText('Bar bawah')).toBeInTheDocument();
+    expect(within(sheet).getByText('Sidebar')).toBeInTheDocument();
   });
 });
 
@@ -365,7 +380,7 @@ describe('SettingsView — Tentang: Atribusi & lisensi (Tahap 5, D3)', () => {
     const t = within(kelompok('Tentang'));
     expect(t.getAllByRole('button')).toHaveLength(1);
     expect(t.getByRole('button', { name: /^Atribusi & lisensi/ })).toBeInTheDocument();
-    expect(t.getByText('Sumber logo dan lisensi aplikasi')).toBeInTheDocument();
+    expect(t.queryByText('Sumber logo dan lisensi aplikasi')).not.toBeInTheDocument(); // v2.1.0: deskripsi umum dihapus
     expect(t.queryAllByRole('switch')).toHaveLength(0);
   });
 
@@ -373,19 +388,19 @@ describe('SettingsView — Tentang: Atribusi & lisensi (Tahap 5, D3)', () => {
     renderSettings();
     const data = kelompok('Data & cadangan');
     const tentang = kelompok('Tentang');
-    const footer = screen.getByText(new RegExp(`^${APP_NAME} v${APP_VERSION.replace(/\./g, '\\.')} ·`));
+    const footer = screen.getByText(`${APP_NAME} v${APP_VERSION}`);
     expect(data.compareDocumentPosition(tentang) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(tentang.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('mengetuk membuka sheet berisi versi, lisensi aplikasi, dan enam sumber logo; tombol Tutup menutupnya', () => {
+  it('mengetuk membuka sheet berisi versi, lisensi aplikasi, dan sebelas sumber logo; tombol Tutup menutupnya', () => {
     renderSettings();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(barisNav('Atribusi & lisensi'));
     const dialog = screen.getByRole('dialog', { name: 'Atribusi & lisensi' });
     expect(within(dialog).getByText(`Versi ${APP_VERSION}`)).toBeInTheDocument();
     expect(within(dialog).getByText('Seluruh hak dilindungi.')).toBeInTheDocument();
-    expect(within(dialog).getAllByRole('heading', { level: 5 })).toHaveLength(6);
+    expect(within(dialog).getAllByRole('heading', { level: 5 })).toHaveLength(11);
     fireEvent.click(within(dialog).getByRole('button', { name: /^Tutup/ }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     // halaman Pengaturan tetap utuh setelah sheet ditutup

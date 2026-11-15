@@ -1,17 +1,14 @@
 /**
- * Panjang PIN — dipilih saat PIN dibuat (4 atau 6 digit) dan DIPAKAI layar login,
- * sehingga Pengaturan dan Login selalu sinkron. `null` = PIN lama (sebelum v2) dengan panjang bebas 4–8.
+ * Panjang PIN — TETAP 6 digit (v2.1.0). Tidak ada pilihan panjang dan tidak dibaca dari
+ * penyimpanan: layar login selalu menampilkan 6 titik dan mengirim otomatis di digit ke-6,
+ * Pengaturan hanya menerima 6 digit.
+ *
+ * Kunci lama `vault_pin_len` (v2.0.0, nilai "4"/"6") tidak lagi dibaca. `clearPinLength`
+ * hanya membersihkan sisa kunci itu saat PIN dihapus / vault direset (tanpa migrasi data).
  */
-export type PinLength = 4 | 6;
-export const DEFAULT_PIN_LENGTH: PinLength = 6;
-const KEY = 'vault_pin_len';
+export const PIN_LENGTH = 6;
+const LEGACY_KEY = 'vault_pin_len';
 
-export function getPinLength(): PinLength | null {
-  try { const v = localStorage.getItem(KEY); return v === '4' ? 4 : v === '6' ? 6 : null; } catch { return null; }
-}
-export function setPinLength(n: PinLength): void {
-  try { localStorage.setItem(KEY, String(n)); } catch { /* abaikan */ }
-}
 export function clearPinLength(): void {
-  try { localStorage.removeItem(KEY); } catch { /* abaikan */ }
+  try { localStorage.removeItem(LEGACY_KEY); } catch { /* abaikan */ }
 }

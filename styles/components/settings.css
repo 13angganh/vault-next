@@ -597,25 +597,6 @@
   padding: 4px 0;
 }
 
-.backup-info-box {
-  background: var(--bg-s1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 12px var(--space-4);
-  margin-bottom: 16px;
-  font-size: var(--text-sm);
-  color: var(--muted);
-  line-height: 1.6;
-}
-
-.backup-info-box p + p { margin-top: 4px; }
-
-.backup-info-box--warn {
-  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
-  background: color-mix(in srgb, var(--warning) 6%, transparent);
-  color: var(--text);
-}
-
 .backup-stat-row {
   display: flex;
   gap: 12px;

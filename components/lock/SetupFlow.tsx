@@ -88,9 +88,6 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
       {step === 'password' && (
         <div className="setup-panel">
           <h3 className="setup-panel__title">Buat Master Password</h3>
-          <p className="setup-panel__desc">
-            Password ini mengenkripsi semua data vault kamu. Pilih yang kuat dan mudah diingat.
-          </p>
           <div className="setup-panel__fields">
             <div className="setup-panel__field-wrap">
               <input
@@ -157,7 +154,6 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
             <span className="setup-panel__title-muted">(opsional)</span>
           </h3>
           <p className="setup-panel__desc">
-            Petunjuk ini akan muncul di halaman login.{' '}
             <strong style={{ color: 'var(--text2)' }}>Jangan tulis password-nya langsung.</strong>
           </p>
           <input
@@ -225,11 +221,6 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
             <ShieldCheck size={28} style={{ color: 'var(--teal)' }} />
           </div>
           <h3 className="setup-done-title">Vault siap dibuat!</h3>
-          <p className="setup-done-desc">
-            Data kamu akan dienkripsi dengan{' '}
-            <strong style={{ color: 'var(--text2)' }}>AES-256-GCM + PBKDF2 dua lapis</strong>.
-            Tidak ada server — semua tersimpan di perangkat ini.
-          </p>
           <div className="setup-summary">
             {[
               { label: 'Password', value: '••••••' + (pw.length > 6 ? '•'.repeat(pw.length - 6) : '') },

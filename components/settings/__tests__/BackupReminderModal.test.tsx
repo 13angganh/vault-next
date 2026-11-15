@@ -49,7 +49,7 @@ describe('BackupReminderModal — kapan muncul', () => {
     expect(dialog()).toBeInTheDocument();
   });
 
-  it('isi dialog: judul, "Backup terakhir: Belum pernah", penjelasan, dua tombol; dideskripsikan oleh teks backup terakhir', () => {
+  it('isi dialog: judul, "Backup terakhir: Belum pernah", dua tombol (tanpa kalimat penjelasan umum); dideskripsikan oleh teks backup terakhir', () => {
     setup();
     render(<BackupReminderModal onOpenBackup={() => {}} />);
     tick(3000);
@@ -57,7 +57,7 @@ describe('BackupReminderModal — kapan muncul', () => {
     expect(d).toHaveAttribute('aria-modal', 'true');
     expect(d).toHaveAccessibleDescription('Backup terakhir: Belum pernah');
     expect(within(d).getByText('Belum pernah')).toBeInTheDocument();
-    expect(within(d).getByText('Backup rutin melindungi data kamu dari kehilangan yang tidak terduga.')).toBeInTheDocument();
+    expect(within(d).queryByText(/melindungi data kamu/)).not.toBeInTheDocument(); // v2.1.0: kalimat umum dihapus
     expect(within(d).getByRole('button', { name: 'Nanti saja' })).toBeInTheDocument();
     expect(within(d).getByRole('button', { name: 'Backup Sekarang' })).toBeInTheDocument();
   });

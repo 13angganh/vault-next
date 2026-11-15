@@ -111,12 +111,13 @@ describe('BiometricHintModal — peramban tanpa WebAuthn', () => {
 
 /* ───────────────────────── mode register ───────────────────────── */
 describe('BiometricHintModal — mode register', () => {
-  it('tampilan awal: judul, catatan keamanan, tombol Daftarkan Sidik Jari dan Batal', () => {
+  it('tampilan awal: judul, catatan sesi biometrik, tombol Daftarkan Sidik Jari dan Batal', () => {
     render(<BiometricHintModal mode="register" masterPw={MASTER} onClose={() => {}} />);
     const d = dlg('Daftarkan Biometrik');
     expect(d).toHaveAttribute('aria-modal', 'true');
     expect(within(d).getByText('Sidik jari / Face ID')).toBeInTheDocument();
-    expect(within(d).getByText(/Sidik jari disimpan aman di perangkat \(tidak dikirim ke server\)/)).toBeInTheDocument();
+    expect(within(d).getByText(/Sesi biometrik aktif hingga browser\/tab ditutup/)).toBeInTheDocument();
+    expect(within(d).queryByText(/tidak dikirim ke server/)).not.toBeInTheDocument(); // v2.1.0: klaim umum dihapus
     expect(within(d).getByRole('button', { name: 'Daftarkan Sidik Jari' })).toBeInTheDocument();
     expect(within(d).getByRole('button', { name: 'Batal' })).toBeInTheDocument();
     expect(stub.create).not.toHaveBeenCalled();

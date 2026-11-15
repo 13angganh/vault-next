@@ -10,7 +10,7 @@ import { Lock, Unlock, Plus, Pencil, Trash2, AlertTriangle, Loader2 } from 'luci
 import { setupPin, verifyPin, removePin, hasPinSetup } from '@/lib/vaultService';
 import { useAppStore } from '@/lib/store/appStore';
 import { Button }      from '@/components/ui/primitives';
-import { getPinLength, setPinLength, clearPinLength, type PinLength } from '@/lib/pinLength';
+import { PIN_LENGTH, clearPinLength } from '@/lib/pinLength';
 
 type PINMode = 'idle' | 'setup' | 'change-verify' | 'change-new' | 'remove-verify';
 
@@ -25,17 +25,16 @@ export function PINSettingsPanel() {
   const [pinSuccess,     setPinSuccess]     = useState('');
   const [loading,        setLoading]        = useState(false);
   const [localPinExists, setLocalPinExists] = useState(pinExists);
-  const [len, setLen] = useState<PinLength>(getPinLength() ?? 6);
 
   const reset = () => { setMode('idle'); setPin(''); setPinConf(''); setPinErr(''); setPinSuccess(''); };
 
   const handleSetupSubmit = async () => {
-    if (pin.length !== len) { setPinErr(`PIN harus tepat ${len} digit`); return; }
+    if (pin.length !== PIN_LENGTH) { setPinErr(`PIN harus ${PIN_LENGTH} digit`); return; }
     if (pin !== pinConf) { setPinErr('PIN tidak cocok'); return; }
     if (!masterPw) { setPinErr('Tidak dapat membaca master password sesi ini'); return; }
     setLoading(true);
     try {
-      await setupPin(pin, masterPw); setPinLength(len);
+      await setupPin(pin, masterPw); clearPinLength();
       setLocalPinExists(true); setPinSuccess('PIN berhasil dibuat!'); setTimeout(reset, 1500);
     } catch { setPinErr('Gagal menyimpan PIN'); } finally { setLoading(false); }
   };
@@ -51,12 +50,12 @@ export function PINSettingsPanel() {
   };
 
   const handleChangeNew = async () => {
-    if (pin.length !== len) { setPinErr(`PIN baru harus tepat ${len} digit`); return; }
+    if (pin.length !== PIN_LENGTH) { setPinErr(`PIN baru harus ${PIN_LENGTH} digit`); return; }
     if (pin !== pinConf) { setPinErr('PIN tidak cocok'); return; }
     if (!masterPw) { setPinErr('Tidak dapat membaca master password sesi ini'); return; }
     setLoading(true);
     try {
-      await setupPin(pin, masterPw); setPinLength(len);
+      await setupPin(pin, masterPw); clearPinLength();
       setPinSuccess('PIN berhasil diubah!'); setTimeout(reset, 1500);
     } catch { setPinErr('Gagal menyimpan PIN baru'); } finally { setLoading(false); }
   };
@@ -72,28 +71,18 @@ export function PINSettingsPanel() {
   };
 
   const isNewMode = mode === 'setup' || mode === 'change-new';
-  const cap = isNewMode ? len : (getPinLength() ?? 8);
+  // PIN baru: tepat 6 digit. PIN lama (verifikasi/hapus): longgar 8 supaya PIN buatan v1 (4–8 digit) tetap bisa diverifikasi lalu diganti ke 6 digit.
+  const cap = isNewMode ? PIN_LENGTH : 8;
   const renderPinInputs = (withConfirm = false) => (
     <div className="pin-settings__inputs">
-      {isNewMode && (
-        <div className="pin-len" role="radiogroup" aria-label="Panjang PIN">
-          {([6, 4] as PinLength[]).map((n) => (
-            <button key={n} type="button" role="radio" aria-checked={len === n}
-              className={`pin-len__opt${len === n ? ' pin-len__opt--on' : ''}`}
-              onClick={() => { setLen(n); setPin(''); setPinConf(''); setPinErr(''); }}>
-              <b>{n} digit</b><small>{n === 6 ? 'Disarankan' : 'Lebih cepat'}</small>
-            </button>
-          ))}
-        </div>
-      )}
       <div className="form-group">
         <label className="form-label" htmlFor="ps-pin">
-          {mode === 'change-verify' ? 'PIN Lama' : mode === 'remove-verify' ? 'PIN (konfirmasi)' : mode === 'change-new' ? 'PIN Baru' : `PIN (${len} digit)`}
+          {mode === 'change-verify' ? 'PIN Lama' : mode === 'remove-verify' ? 'PIN (konfirmasi)' : mode === 'change-new' ? 'PIN Baru' : `PIN (${PIN_LENGTH} digit)`}
         </label>
         <input id="ps-pin" className={`input mono ${pinErr ? 'input--error' : ''}`}
           type="password" inputMode="numeric" value={pin}
           onChange={(e) => { setPin(e.target.value.replace(/\D/g, '').slice(0, cap)); setPinErr(''); }}
-          placeholder={'•'.repeat(isNewMode ? len : (getPinLength() ?? 4))} autoFocus
+          placeholder={'•'.repeat(PIN_LENGTH)} autoFocus
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               if (mode === 'setup')          handleSetupSubmit();
@@ -110,8 +99,8 @@ export function PINSettingsPanel() {
           <label className="form-label" htmlFor="ps-pin-conf">Ulangi PIN</label>
           <input id="ps-pin-conf" className={`input mono ${pinErr ? 'input--error' : ''}`}
             type="password" inputMode="numeric" value={pinConf}
-            onChange={(e) => { setPinConf(e.target.value.replace(/\D/g, '').slice(0, len)); setPinErr(''); }}
-            placeholder={'•'.repeat(len)}
+            onChange={(e) => { setPinConf(e.target.value.replace(/\D/g, '').slice(0, PIN_LENGTH)); setPinErr(''); }}
+            placeholder={'•'.repeat(PIN_LENGTH)}
             onKeyDown={(e) => { if (e.key === 'Enter') { if (mode === 'setup') handleSetupSubmit(); if (mode === 'change-new') handleChangeNew(); } }}
           />
         </div>
@@ -130,7 +119,7 @@ export function PINSettingsPanel() {
           <div className="pin-settings__status">
             <span className="pin-settings__status-icon">{localPinExists ? <Lock size={20} /> : <Unlock size={20} />}</span>
             <span className="pin-settings__status-text">
-              {localPinExists ? `PIN aktif (${getPinLength() ?? '4–8'} digit) — login cepat tersedia` : 'PIN belum dikonfigurasi'}
+              {localPinExists ? 'PIN aktif' : 'PIN belum dikonfigurasi'}
             </span>
           </div>
           <div className="pin-settings__actions">

@@ -157,7 +157,6 @@
 .ls2-logo{width:96px;height:96px;margin:0 auto 14px;border-radius:32px;display:grid;place-items:center;background:linear-gradient(160deg,var(--card-bg-1),var(--card-bg-3));border:1px solid var(--gold-border);box-shadow:0 0 0 8px var(--gold-dim),0 0 60px var(--gold-glow),inset 0 1px 0 var(--hl-3)}
 .ls2-title{font-size:31px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
 .ls2-title span{background:var(--gold-gradient);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ls2-sub{margin-top:8px;font-size:14px;color:var(--muted2)}
 .ls2-tabs{display:flex;gap:4px;padding:4px;border-radius:99px;background:var(--bg-glass);border:1px solid var(--border);width:min(400px,100%)}
 .ls2-tab{flex:1;height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:99px;background:none;border:0;color:var(--muted2);font:600 13px var(--font-sans);cursor:pointer;transition:background .18s,color .18s}
 .ls2-tab--on{background:var(--gold-gradient);color:var(--on-gold);box-shadow:var(--shadow-gold)}
@@ -166,7 +165,6 @@
 .ls2-links{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
 .ls2-link{display:inline-flex;align-items:center;gap:6px;padding:0 4px;background:none;border:0;color:var(--muted2);font:500 13px var(--font-sans);cursor:pointer;min-height:44px}
 .ls2-link:hover{color:var(--text)}
-.ls2-note{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
 .ls-theme-btn{top:calc(14px + env(safe-area-inset-top,0px))}
 .pinpad__grid{grid-template-columns:repeat(3,72px);justify-content:center;gap:12px 22px}
 .pin-key{width:72px;height:72px;border-radius:50%;font-size:26px}
@@ -182,7 +180,7 @@
 .st-hero{margin-bottom:22px;padding:18px;border-radius:28px;border:1px solid var(--gold-border);background:radial-gradient(120% 140% at 0% 0%,var(--gold-soft),transparent 62%),linear-gradient(165deg,var(--card-bg-1),var(--card-bg-3));box-shadow:var(--shadow-card),inset 0 1px 0 var(--hl-2)}
 .st-hero__top{display:flex;gap:14px;align-items:center}
 .st-hero__shield{width:54px;height:54px;border-radius:18px;display:grid;place-items:center;flex:none;background:var(--gold-gradient);color:var(--on-gold);box-shadow:var(--shadow-gold)}
-.st-hero__title{font-size:18px;font-weight:800;letter-spacing:-.01em}.st-hero__sub{margin-top:2px;font-size:13px;color:var(--muted2)}
+.st-hero__title{font-size:18px;font-weight:800;letter-spacing:-.01em}
 .st-hero__chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
 .st-chip{display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border-radius:99px;font-size:13px;font-weight:600;color:var(--muted2);background:var(--bg-glass);border:1px solid var(--border)}
 .st-chip--ok{color:var(--teal);border-color:color-mix(in srgb,var(--teal) 35%,transparent);background:color-mix(in srgb,var(--teal) 9%,transparent)}
@@ -245,8 +243,6 @@
 .ls2--tall .ls2-logo{width:68px;height:68px;margin-bottom:8px;border-radius:24px}
 .ls2--tall .ls2-logo svg{width:62px;height:62px}
 .ls2--tall .ls2-title{font-size:26px}
-.ls2--tall .ls2-sub{margin-top:4px;font-size:13px}
-.ls2--tall .ls2-note{display:none}
 
 /* ══ v2.1 — Sistem desain menyeluruh: tipografi, sheet, daftar, menu-menu lama ══ */
 body{font-size:var(--text-base)}
@@ -379,9 +375,6 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .backup-tab{flex:1;height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:99px;background:none;border:0;color:var(--muted2);font:600 14px var(--font-sans);cursor:pointer;border-bottom:0}
 .backup-tab--active{background:var(--gold-gradient);color:var(--on-gold);box-shadow:var(--shadow-gold)}
 .backup-tab svg{width:17px;height:17px}
-.backup-info-box{padding:16px;margin-bottom:16px;border-radius:20px;background:var(--bg-glass);border:1px solid var(--border);font-size:14.5px;line-height:1.55;color:var(--text2)}
-.backup-info-box p+p{margin-top:8px}
-.backup-info-box--warn{border-color:color-mix(in srgb,var(--gold) 45%,transparent);background:var(--gold-dim)}
 .backup-stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
 .backup-stat{padding:16px 8px;border-radius:20px;text-align:center;background:linear-gradient(165deg,var(--card-bg-1),var(--card-bg-3));border:1px solid var(--border)}
 .backup-stat__val{display:block;font-size:28px;font-weight:800;color:var(--gold-text);line-height:1.1}
@@ -474,7 +467,6 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
   padding:calc(28px + env(safe-area-inset-top,0px)) 20px calc(48px + env(safe-area-inset-bottom,0px))}
 .ls.ls2>*{flex-shrink:0}
 .ls.ls2>.ls2-hero{margin-top:auto}
-.ls.ls2>.ls2-note{margin-bottom:auto}
 .ls.ls2>.ls2-links:last-child{margin-bottom:auto}
 .ls2-card,.ls2 .ls-card{max-height:none!important;overflow:visible!important;height:auto!important}
 .ls2 .ls-panel,.ls2 .setup-flow{flex:none!important;min-height:0;max-height:none!important;overflow:visible!important}
@@ -519,23 +511,15 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .sbx-brand__name{font-weight:500}.sbx-brand__name span{font-weight:800;color:var(--gold-text)}
 
 /* PIN: pilihan panjang + tombol Buka (PIN lama) */
-.pin-len{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
-.pin-len__opt{display:grid;gap:2px;justify-items:center;padding:12px 8px;border-radius:18px;background:var(--bg-glass);border:1px solid var(--border2);color:var(--text2);font-family:inherit;cursor:pointer}
-.pin-len__opt b{font-size:16px;font-weight:800}.pin-len__opt small{font-size:13px;color:var(--muted)}
-.pin-len__opt--on{background:var(--gold-soft);border-color:var(--gold);color:var(--gold-text)}
-.ls2-pin-open{width:100%;margin-top:14px;min-height:54px;font-size:16px}
 
 /* ══ Login v2.3 — satu layar: PIN pad + submit tanpa scroll, terpusat; tetap bisa digulir bila layar sangat pendek ══ */
-.ls.ls2{--key:clamp(46px,calc((100dvh - 340px) / 4),72px);gap:clamp(8px,1.8dvh,16px);padding:calc(14px + env(safe-area-inset-top,0px)) 18px calc(14px + env(safe-area-inset-bottom,0px))}
+.ls.ls2{--key:clamp(44px,calc((100dvh - 440px) / 4),72px);gap:clamp(8px,1.8dvh,16px);padding:calc(14px + env(safe-area-inset-top,0px)) 18px calc(14px + env(safe-area-inset-bottom,0px))}
 .ls.ls2>.ls2-sp{flex:1 1 0;min-height:0}
 .ls.ls2>.ls2-hero{margin-top:0}
-.ls.ls2>.ls2-note{margin-bottom:0}
 .ls.ls2>.ls2-links:last-child{margin-bottom:0}
 .ls2-logo{width:clamp(56px,9.5dvh,96px);height:clamp(56px,9.5dvh,96px);margin:0 auto clamp(6px,1.2dvh,14px);border-radius:30%;box-shadow:0 0 0 6px var(--gold-dim),0 0 48px var(--gold-glow),inset 0 1px 0 var(--hl-3)}
 .ls2-logo svg{width:92%;height:92%}
 .ls2-title{font-size:clamp(22px,3.6dvh,31px)}
-.ls2-sub{margin-top:4px;font-size:13.5px}
-.ls2--pin .ls2-sub{display:none}
 .ls2-tabs{padding:3px}.ls2-tab{height:44px}
 .ls2-card{padding:clamp(14px,2.4dvh,22px) 18px}
 .ls2--pin .ls2-card{background:none;border:0;box-shadow:none;padding:0}
@@ -545,12 +529,14 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .pinpad__dots{margin:clamp(8px,1.6dvh,16px) 0 clamp(10px,2dvh,22px);justify-content:center}
 .pinpad__grid{grid-template-columns:repeat(3,var(--key));gap:clamp(8px,1.5dvh,14px) clamp(16px,3.5dvh,26px);justify-content:center}
 .pin-key{width:var(--key);height:var(--key);font-size:clamp(20px,3.4dvh,26px)}
-.ls2-pin-open{margin-top:10px;min-height:50px}
 .ls2-bio{height:44px}
 .ls2-links{gap:20px}.ls2-link{padding:0 4px;min-height:44px}
 .ls2--tall .ls2-logo{width:56px;height:56px;margin-bottom:6px}
 .ls2--tall .ls2-logo svg{width:92%;height:92%}
-@media (max-height:760px){.ls2-note{display:none}}
+/* v2.1.0 — PIN satu layar: label umum dihapus; slot pesan (galat / terkunci) tetap ada agar papan tidak bergeser */
+.ls2 .pinpad__label-wrap{min-height:18px;display:grid;align-content:end;justify-items:center}
+.pinpad__label:empty{display:none}
+.ls2 .pinpad__dots{margin-top:4px}
 
 /* ═══ v2.0.0 Tahap 3 — layar yang sebelumnya belum dirombak mengikuti bahasa visual v2 ═══
    Kartu dialog (konfirmasi, buka-kunci, biometrik, pengingat) memakai --brand (variabel LOKAL komponen)
@@ -604,7 +590,6 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .backup-reminder__title{font-size:21px;font-weight:800;letter-spacing:-.02em;margin-bottom:8px}
 .backup-reminder__desc{font-size:15px;line-height:1.55;color:var(--text2)}
 .backup-reminder__desc strong{color:var(--text)}
-.backup-reminder__hint{margin-top:6px;color:var(--muted2)}
 .backup-reminder__actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
 .backup-reminder__actions .btn{min-height:52px;border-radius:18px;justify-content:center;font-size:15px;font-weight:700}
 

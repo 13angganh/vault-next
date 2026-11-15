@@ -261,26 +261,24 @@ export const VaultListView = forwardRef<VaultListViewRef, VaultListViewProps>(
           <EmptyState
             icon={<Trash2 size={40} strokeWidth={1.2} />}
             title="Sampah kosong"
-            description="Entri yang dihapus akan muncul di sini"
           />
         );
       }
       // v2.0.0 (Tahap 3): chip cepat aktif -> pesan sesuai chip (sebelumnya jatuh ke "Vault masih kosong" / "Kategori X kosong")
       if (activeFilter === 'fav') {
-        return <EmptyState icon={<Star size={40} strokeWidth={1.4} />} title="Belum ada favorit" description="Tandai entri sebagai favorit untuk melihatnya di sini" />;
+        return <EmptyState icon={<Star size={40} strokeWidth={1.4} />} title="Belum ada favorit" />;
       }
       if (activeFilter === 'locked') {
-        return <EmptyState icon={<Lock size={40} strokeWidth={1.4} />} title="Belum ada entri terkunci" description="Kunci entri dari menu aksinya untuk melihatnya di sini" />;
+        return <EmptyState icon={<Lock size={40} strokeWidth={1.4} />} title="Belum ada entri terkunci" />;
       }
       if (activeFilter === 'no_pass') {
-        return <EmptyState icon={<ShieldOff size={40} strokeWidth={1.4} />} title="Semua entri punya password" description="Entri tanpa password akan muncul di sini" />;
+        return <EmptyState icon={<ShieldOff size={40} strokeWidth={1.4} />} title="Semua entri punya password" />;
       }
       if (currentFilter === 'fav') {
         return (
           <EmptyState
             icon={<Star size={40} strokeWidth={1.2} />}
             title="Belum ada favorit"
-            description="Tandai entri sebagai favorit untuk melihatnya di sini"
           />
         );
       }
@@ -290,7 +288,6 @@ export const VaultListView = forwardRef<VaultListViewRef, VaultListViewProps>(
           <EmptyState
             icon={<FolderOpen size={40} strokeWidth={1.2} />}
             title={`Kategori ${cat?.label ?? currentFilter} kosong`}
-            description="Tambahkan entri pertama di kategori ini"
             action={
               <Button variant="primary" size="sm" onClick={() => setShowAddForm(true)}>
                 + Tambah Entri
@@ -303,7 +300,6 @@ export const VaultListView = forwardRef<VaultListViewRef, VaultListViewProps>(
         <EmptyState
           icon={<PackageOpen size={40} strokeWidth={1.2} />}
           title="Vault masih kosong"
-          description="Mulai simpan password dan data sensitif kamu dengan aman"
           action={
             <Button variant="primary" onClick={() => setShowAddForm(true)}>
               + Tambah Entri Pertama

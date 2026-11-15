@@ -12,7 +12,9 @@
  * RIWAYAT. Baru di Tahap 5. Bukti asal tiap slug (pencocokan data path SVG dengan paket aslinya)
  * dijalankan di Tahap 5 dan dicatat di LAPORAN-TAHAP-5.md; test ini hanya menjaga hasilnya.
  * Angka 9/1/1/6/27 adalah hasil verifikasi itu: menambah logo ke sebuah sumber = keputusan atribusi
- * yang sengaja memaksa test ini diperbarui.
+ * yang sengaja memaksa test ini diperbarui. v2.1.0: +31 logo (186 total) → Web3 Icons 23, Arcticons 9,
+ * idn-finlogos 28, dan lima sumber baru (Material Design Icons 1, Trust Wallet Assets 6,
+ * Cryptocurrency Icons 2, DefiLlama Icons 3, Nunchuk Android 1).
  */
 import { describe, it, expect } from 'vitest';
 import { ALL_BRAND_ICONS } from '../brand-icons';
@@ -58,7 +60,26 @@ describe('attribution — partisi logo ke sumber', () => {
 
   it('hasil verifikasi Tahap 5: jumlah logo per sumber terdaftar', () => {
     const n = (id: AttributionSource['id']) => logosOfSource(byId(id)).length;
-    expect([n('web3icons'), n('remix-icon'), n('svg-logos'), n('arcticons'), n('idn-finlogos')]).toEqual([9, 1, 1, 6, 27]);
+    expect([n('web3icons'), n('remix-icon'), n('svg-logos'), n('arcticons'), n('idn-finlogos')]).toEqual([23, 1, 1, 9, 28]);
+    expect([
+      n('material-design-icons'), n('trustwallet-assets'), n('cryptocurrency-icons'), n('defillama-icons'), n('nunchuk-android'),
+    ]).toEqual([1, 6, 2, 3, 1]);
+  });
+
+  it('v2.1.0: tiap logo baru terpetakan ke sumber yang benar (literal independen)', () => {
+    const peta: Array<[AttributionSource['id'], string[]]> = [
+      ['web3icons', ['chainlink', 'near', 'uniswap', 'litecoin', 'avalanche', 'sui', 'xaut', 'tao', 'aave', 'render', 'fet', 'ton', 'op', 'bybit']],
+      ['arcticons', ['mycelium', 'mobilelegends', 'clashofclans']],
+      ['idn-finlogos', ['adira']],
+      ['material-design-icons', ['airdrop']],
+      ['trustwallet-assets', ['hyperliquid', 'aster', 'pump', 'ondo', 'virtual', 'jupiter']],
+      ['cryptocurrency-icons', ['tokocrypto', 'pintu']],
+      ['defillama-icons', ['lighter', 'evedex', 'indodax']],
+      ['nunchuk-android', ['nunchuk']],
+    ];
+    for (const [id, slugs] of peta) for (const slug of slugs) expect(attributionSourceOf(slug)?.id, slug).toBe(id);
+    expect(peta.flatMap(([, x]) => x)).toHaveLength(31);
+    expect(ALL_BRAND_ICONS).toHaveLength(186);
   });
 
   it('temuan Tahap 5 tidak kembali ke peta lama: Grok = Remix Icon, MetaMask = SVG Logos', () => {
@@ -87,7 +108,9 @@ describe('attribution — partisi logo ke sumber', () => {
 describe('attribution — lisensi, nada, dan URL konsisten', () => {
   const POLA: Record<string, { tone: AttributionSource['tone']; url: RegExp }> = {
     'CC0 1.0':      { tone: 'free',          url: /^https:\/\/creativecommons\.org\/publicdomain\/zero\/1\.0\/$/ },
-    'MIT':          { tone: 'free',          url: /^https:\/\/github\.com\/0xa3k5\/web3icons\/blob\/main\/LICENCE$/ },
+    'MIT':          { tone: 'free',          url: /^https:\/\/github\.com\/(0xa3k5\/web3icons\/blob\/main\/LICENCE|trustwallet\/assets\/blob\/master\/LICENSE|ErikThiart\/cryptocurrency-icons\/blob\/master\/LICENSE)$/ },
+    'GPL 3.0':      { tone: 'share',         url: /^https:\/\/www\.gnu\.org\/licenses\/gpl-3\.0\.html$/ },
+    'Tanpa lisensi tertulis': { tone: 'noncommercial', url: /^https:\/\/github\.com\/DefiLlama\/icons$/ },
     'Apache 2.0':   { tone: 'free',          url: /^https:\/\/www\.apache\.org\/licenses\/LICENSE-2\.0$/ },
     'CC BY-SA 4.0': { tone: 'share',         url: /^https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0\/$/ },
     'CC BY-NC 4.0': { tone: 'noncommercial', url: /^https:\/\/creativecommons\.org\/licenses\/by-nc\/4\.0\/$/ },
@@ -104,6 +127,8 @@ describe('attribution — lisensi, nada, dan URL konsisten', () => {
     expect(ATTRIBUTION_SOURCES.map((s) => [s.id, s.license])).toEqual([
       ['simple-icons', 'CC0 1.0'], ['web3icons', 'MIT'], ['remix-icon', 'Apache 2.0'],
       ['svg-logos', 'CC0 1.0'], ['arcticons', 'CC BY-SA 4.0'], ['idn-finlogos', 'CC BY-NC 4.0'],
+      ['material-design-icons', 'Apache 2.0'], ['trustwallet-assets', 'MIT'], ['cryptocurrency-icons', 'MIT'],
+      ['defillama-icons', 'Tanpa lisensi tertulis'], ['nunchuk-android', 'GPL 3.0'],
     ]);
   });
 
@@ -118,13 +143,14 @@ describe('attribution — lisensi, nada, dan URL konsisten', () => {
     }
   });
 
-  it('satu-satunya sumber nonkomersial adalah idn-finlogos, dan catatannya menyebut batasan itu', () => {
+  it('sumber nonkomersial = idn-finlogos + DefiLlama Icons (catatan menyebut batasan); berbagi-serupa = Arcticons + Nunchuk', () => {
     const nc = ATTRIBUTION_SOURCES.filter((s) => s.tone === 'noncommercial');
-    expect(nc.map((s) => s.id)).toEqual(['idn-finlogos']);
-    expect(nc[0].note).toContain('nonkomersial');
+    expect(nc.map((s) => s.id)).toEqual(['idn-finlogos', 'defillama-icons']);
+    for (const s of nc) expect(s.note, s.id).toContain('nonkomersial');
     const sa = ATTRIBUTION_SOURCES.filter((s) => s.tone === 'share');
-    expect(sa.map((s) => s.id)).toEqual(['arcticons']);
+    expect(sa.map((s) => s.id)).toEqual(['arcticons', 'nunchuk-android']);
     expect(sa[0].note).toContain('CC BY-SA 4.0');
+    expect(sa[1].note).toContain('lisensi yang sama');
   });
 
   it('teks lisensi aplikasi tanpa nama pribadi (permintaan pemilik proyek); catatan perubahan logo ada', () => {

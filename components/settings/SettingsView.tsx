@@ -126,7 +126,6 @@ export function SettingsView({ onClose }: SettingsViewProps) {
               <span className="st-hero__shield"><ShieldCheck size={26} /></span>
               <div>
                 <div className="st-hero__title">Brankas terlindungi</div>
-                <div className="st-hero__sub">AES-256-GCM · PBKDF2 dua lapis · tanpa server</div>
               </div>
             </div>
             <div className="st-hero__chips">
@@ -143,7 +142,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
 
           <Group title="Tampilan">
             <Row icon={theme === 'dark' ? <Moon size={18} /> : <Sun size={18} />} tone="violet" label="Tema" value={theme === 'dark' ? 'Gelap' : 'Terang'} onClick={() => setSheet('theme')} />
-            <Row icon={<Navigation size={18} />} tone="blue" label="Gaya navigasi" desc="Hanya satu yang tampil" value={NAV_LABEL[navMode]} onClick={() => setSheet('nav')} />
+            <Row icon={<Navigation size={18} />} tone="blue" label="Gaya navigasi" value={NAV_LABEL[navMode]} onClick={() => setSheet('nav')} />
             <Row icon={<LayoutGrid size={18} />} tone="gold" label="Kategori" value={`${customCats.length + DEFAULT_CATEGORIES.length} kategori`} onClick={() => setSubView('categories')} />
           </Group>
 
@@ -152,7 +151,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
             <Row icon={<KeyRound size={18} />} tone="teal" label="PIN" value={pinOn ? 'Aktif' : 'Belum diatur'} onClick={() => setSheet('pin')} />
             {isWebAuthnSupported && (hasBioCredential ? (
               <>
-                <Row icon={<Fingerprint size={18} />} tone="teal" label="Sidik jari" desc="Buka brankas dengan biometrik"
+                <Row icon={<Fingerprint size={18} />} tone="teal" label="Sidik jari"
                   toggle={<Toggle checked={biometricEnabled} onChange={setBiometricEnabled} label={biometricEnabled ? 'Nonaktifkan biometrik' : 'Aktifkan biometrik'} />} />
                 <Row icon={<Trash2 size={18} />} danger label="Hapus registrasi sidik jari" onClick={() => setConfirmDeleteBio(true)} />
               </>
@@ -163,24 +162,24 @@ export function SettingsView({ onClose }: SettingsViewProps) {
           </Group>
 
           <Group title="Data & cadangan">
-            <Row icon={<Save size={18} />} tone="teal" label="Simpan otomatis" desc="Simpan setiap ada perubahan"
+            <Row icon={<Save size={18} />} tone="teal" label="Simpan otomatis"
               toggle={<Toggle checked={autoSaveEnabled} onChange={setAutoSave} label="Toggle simpan otomatis" />} />
             <Row icon={<Bell size={18} />} tone="gold" label="Pengingat backup" value={backupLbl} onClick={() => setSheet('backupInt')} />
-            <Row icon={<Cloud size={18} />} tone="blue" label="Cadangan & sinkronisasi" desc="Backup, pulihkan, dan pindah antar perangkat" onClick={() => setShowBackup(true)} />
+            <Row icon={<Cloud size={18} />} tone="blue" label="Cadangan & sinkronisasi" onClick={() => setShowBackup(true)} />
           </Group>
 
           <Group title="Tentang">
-            <Row icon={<Scale size={18} />} tone="violet" label="Atribusi & lisensi" desc="Sumber logo dan lisensi aplikasi" onClick={() => setSheet('attribution')} />
+            <Row icon={<Scale size={18} />} tone="violet" label="Atribusi & lisensi" onClick={() => setSheet('attribution')} />
           </Group>
 
-          <p className="st-foot">{APP_NAME} v{APP_VERSION} · semua data tersimpan di perangkat ini</p>
+          <p className="st-foot">{APP_NAME} v{APP_VERSION}</p>
         </div>
       </div>
 
       <OptionSheet open={sheet === 'theme'} title="Tema" value={theme} onClose={closeSheet} onSelect={(id) => setTheme(id as 'dark' | 'light')}
         options={[{ id: 'dark', label: 'Gelap', icon: <Moon size={20} /> }, { id: 'light', label: 'Terang', icon: <Sun size={20} /> }]} />
       <OptionSheet open={sheet === 'nav'} title="Gaya navigasi" value={navMode} onClose={closeSheet} onSelect={(id) => setNavMode(id as NavMode)}
-        options={[{ id: 'bottom', label: 'Bar bawah', hint: 'Menu di bagian bawah layar, tombol tambah di tengah' }, { id: 'sidebar', label: 'Sidebar', hint: 'Menu geser dari kiri lewat tombol di header' }]} />
+        options={[{ id: 'bottom', label: 'Bar bawah' }, { id: 'sidebar', label: 'Sidebar' }]} />
       <OptionSheet open={sheet === 'lock'} title="Kunci otomatis" value={String(autoLockMinutes)} onClose={closeSheet} onSelect={(id) => setAutoLock(Number(id))}
         options={AUTOLOCK_OPTIONS_MIN.map((o) => ({ id: String(o.value), label: o.label }))} />
       <OptionSheet open={sheet === 'backupInt'} title="Pengingat backup" value={String(backupIntervalHrs)} onClose={closeSheet} onSelect={(id) => setBackupInterval(Number(id))}

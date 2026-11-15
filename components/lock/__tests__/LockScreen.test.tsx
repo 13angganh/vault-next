@@ -1,8 +1,9 @@
 /**
- * components/lock/__tests__/LockScreen.test.tsx — Aurum Vault v2.0.0 (Tahap 4)
+ * components/lock/__tests__/LockScreen.test.tsx — Aurum Vault v2.1.0
  *
- * Layar kunci: pilihan panel awal (setup / master / PIN), PIN login dengan panjang dari kunci
- * BARU vault_pin_len ("4"|"6"; ABSEN = PIN lama 4–8 digit → papan 8 digit + tombol Buka),
+ * Layar kunci: pilihan panel awal (setup / master / PIN), PIN login TETAP 6 digit (6 titik, kirim
+ * otomatis di digit ke-6, tanpa tombol Buka; kunci lama vault_pin_len diabaikan), tanpa teks
+ * petunjuk umum (subtitle di bawah judul, label "Masukkan PIN", footer enkripsi),
  * pembatasan percobaan (vault_pin_attempts / vault_pin_locked_until, 5x → kunci 5 menit),
  * master password, masuk via recovery phrase, dan perakitan ke SetupFlow.
  * vaultService DI-MOCK: kripto/penyimpanannya diuji di vaultService.test.ts & dataCompat.test.ts;
@@ -59,21 +60,19 @@ describe('LockScreen — panel awal', () => {
     atur({ data: false });
     tampil();
     expect(screen.getByRole('heading', { name: 'Buat Master Password' })).toBeInTheDocument();
-    expect(screen.getByText('Buat brankas pribadi yang terenkripsi')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 
   it('ada data, belum ada PIN → panel Master Password; tab hanya Password dan Seed', () => {
     atur({ data: true, pin: false });
     tampil();
-    expect(screen.getByText('Masukkan master password kamu')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Password' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Password', 'Seed']);
   });
 
   it('ada data dan PIN → panel PIN aktif; tab PIN, Password, Seed', () => {
     atur({ data: true, pin: true });
     tampil();
-    expect(screen.getByText('Masukkan PIN untuk membuka brankas')).toBeInTheDocument();
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['PIN', 'Password', 'Seed']);
     expect(screen.getByRole('tab', { name: 'PIN' })).toHaveAttribute('aria-selected', 'true');
   });
@@ -86,69 +85,85 @@ describe('LockScreen — panel awal', () => {
   });
 });
 
-describe('LockScreen — panjang PIN dari vault_pin_len', () => {
-  it('"6": enam titik, tanpa tombol Buka dan tanpa petunjuk "Ketuk Buka"', () => {
+describe('LockScreen — teks petunjuk umum dihapus (v2.1.0)', () => {
+  const UMUM = [
+    'Buat brankas pribadi yang terenkripsi', 'Masukkan master password kamu', 'Masukkan PIN untuk membuka brankas',
+    'Masuk dengan 5 kata recovery phrase', 'Pulihkan akses ke brankas', 'Masukkan PIN', 'Ketuk Buka setelah memasukkan PIN',
+  ];
+
+  it('tidak ada subtitle/label umum di panel PIN, Password, Seed, maupun alur pembuatan vault', async () => {
+    atur({ data: true, pin: true });
+    tampil();
+    for (const t of UMUM) expect(screen.queryByText(t), `PIN: "${t}"`).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Password' }));
+    await screen.findByRole('button', { name: 'Buka Vault' });
+    for (const t of UMUM) expect(screen.queryByText(t), `Password: "${t}"`).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Seed' }));
+    await screen.findByPlaceholderText('kata1 kata2 kata3 kata4 kata5…');
+    for (const t of UMUM) expect(screen.queryByText(t), `Seed: "${t}"`).not.toBeInTheDocument();
+  });
+
+  it('tidak ada footer "Terenkripsi AES-256 · tanpa server" (versi tetap tampil di Pengaturan)', () => {
+    atur({ data: true, pin: true });
+    tampil();
+    expect(screen.queryByText(/AES-256/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/tanpa server/)).not.toBeInTheDocument();
+  });
+});
+
+describe('LockScreen — PIN tetap 6 digit', () => {
+  it('enam titik; tanpa tombol Buka dan tanpa petunjuk "Ketuk Buka"', () => {
     atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '6');
     const { container } = tampil();
     expect(titik(container)).toBe(6);
     expect(screen.queryByRole('button', { name: 'Buka' })).not.toBeInTheDocument();
     expect(screen.queryByText('Ketuk Buka setelah memasukkan PIN')).not.toBeInTheDocument();
   });
 
-  it('"4": empat titik', () => {
-    atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '4');
-    const { container } = tampil();
-    expect(titik(container)).toBe(4);
+  it('kunci lama vault_pin_len (v2.0.0: "4" / "5" / "8") diabaikan: tetap enam titik', () => {
+    for (const lama of ['4', '5', '8', '6', '']) {
+      localStorage.setItem('vault_pin_len', lama);
+      atur({ pin: true });
+      const { container, unmount } = tampil();
+      expect(titik(container), `vault_pin_len="${lama}"`).toBe(6);
+      unmount();
+      useAppStore.setState({ pinBuffer: '' });
+    }
   });
 
-  it('ABSEN (PIN lama): papan 8 digit + tombol Buka + petunjuk; Buka nonaktif sampai ≥4 digit', () => {
+  it('mengisi 6 digit langsung mengirim otomatis (tanpa tombol) ke verifyPinAndGetMaster', async () => {
     atur({ pin: true });
-    const { container } = tampil();
-    expect(titik(container)).toBe(8);
-    expect(screen.getByText('Ketuk Buka setelah memasukkan PIN')).toBeInTheDocument();
-    const buka = screen.getByRole('button', { name: 'Buka' });
-    expect(buka).toBeDisabled();
-    ketik('123');
-    expect(buka).toBeDisabled();
-    ketik('4');
-    expect(buka).toBeEnabled();
-  });
-
-  it('nilai tak dikenal di vault_pin_len diperlakukan sebagai ABSEN (papan 8 digit)', () => {
-    atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '5');
-    const { container } = tampil();
-    expect(titik(container)).toBe(8);
-    expect(screen.getByRole('button', { name: 'Buka' })).toBeInTheDocument();
-  });
-
-  it('"6": mengisi 6 digit langsung mengirim otomatis (tanpa tombol) ke verifyPinAndGetMaster', async () => {
-    atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '6');
     m.verifyPinAndGetMaster.mockResolvedValue('master-uji');
     tampil();
     ketik('123456');
     await waitFor(() => expect(m.verifyPinAndGetMaster).toHaveBeenCalledWith('123456'));
+    expect(m.verifyPinAndGetMaster).toHaveBeenCalledTimes(1);
   });
 
-  it('ABSEN: PIN lama 4 digit masuk lewat tombol Buka (bukan otomatis)', async () => {
+  it('kurang dari 6 digit TIDAK dikirim (bug lama: PIN pendek bisa lolos lewat tombol Buka)', async () => {
     atur({ pin: true });
     m.verifyPinAndGetMaster.mockResolvedValue('master-uji');
     tampil();
-    ketik('1234');
-    await new Promise((r) => setTimeout(r, 150)); // lebih lama dari jeda kirim-otomatis 80 ms
+    ketik('12345');
+    await new Promise((r) => setTimeout(r, 200)); // lebih lama dari jeda kirim-otomatis 80 ms
     expect(m.verifyPinAndGetMaster).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Buka' }));
-    await waitFor(() => expect(m.verifyPinAndGetMaster).toHaveBeenCalledWith('1234'));
+    expect(useAppStore.getState().pinBuffer).toBe('12345');
+  });
+
+  it('keyboard fisik: digit ke-7 dan seterusnya diabaikan; yang dikirim tetap tepat 6 digit', async () => {
+    atur({ pin: true });
+    m.verifyPinAndGetMaster.mockResolvedValue('master-uji');
+    tampil();
+    for (const d of '12345678') fireEvent.keyDown(window, { key: d });
+    expect(useAppStore.getState().pinBuffer).toBe('123456');
+    await waitFor(() => expect(m.verifyPinAndGetMaster).toHaveBeenCalledWith('123456'));
+    expect(m.verifyPinAndGetMaster).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('LockScreen — PIN benar dan salah', () => {
   it('PIN benar: unlockVault(masterPw) lalu onUnlocked(payload, masterPw); master disimpan di sessionStorage', async () => {
     atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '6');
     m.verifyPinAndGetMaster.mockResolvedValue('master-uji');
     const { onUnlocked } = tampil();
     ketik('123456');
@@ -160,7 +175,6 @@ describe('LockScreen — PIN benar dan salah', () => {
 
   it('bila ada kredensial biometrik: sesi biometrik (vault_bio_sess) menyimpan master ter-XOR dengan id kredensial, dapat dipulihkan', async () => {
     atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '6');
     localStorage.setItem('vault_bio_cred', 'cred-abc');
     m.verifyPinAndGetMaster.mockResolvedValue('master-uji');
     const { onUnlocked } = tampil();
@@ -177,7 +191,6 @@ describe('LockScreen — PIN benar dan salah', () => {
 
   it('PIN salah: pesan "4 percobaan tersisa", percobaan bertambah dan tersimpan di vault_pin_attempts, buffer dikosongkan', async () => {
     atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '6');
     m.verifyPinAndGetMaster.mockRejectedValue(new Error('PIN salah'));
     const { onUnlocked } = tampil();
     ketik('111111');
@@ -191,7 +204,6 @@ describe('LockScreen — PIN benar dan salah', () => {
 
   it('sisa percobaan menurun: setelah 3 kesalahan sebelumnya, kesalahan ke-4 → "1 percobaan tersisa"', async () => {
     atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '6');
     useAppStore.setState({ pinAttempts: 3 });
     m.verifyPinAndGetMaster.mockRejectedValue(new Error('PIN salah'));
     tampil();
@@ -201,7 +213,6 @@ describe('LockScreen — PIN benar dan salah', () => {
 
   it('kesalahan ke-5 mengunci 5 menit: pesan, vault_pin_locked_until ≈ sekarang+5 menit, papan angka nonaktif', async () => {
     atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '6');
     useAppStore.setState({ pinAttempts: 4 });
     m.verifyPinAndGetMaster.mockRejectedValue(new Error('PIN salah'));
     const sebelum = Date.now();
@@ -218,10 +229,11 @@ describe('LockScreen — PIN benar dan salah', () => {
 
   it('sudah terkunci saat layar dibuka: pemberitahuan hitung mundur, semua tombol angka nonaktif, tidak ada panggilan verifikasi', () => {
     atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '6');
     useAppStore.setState({ pinLockedUntil: Date.now() + 120_000, pinAttempts: 5 });
     tampil();
 
+    // v2.1.0: hanya SATU pemberitahuan (label papan); blok pemberitahuan ganda di atasnya dihapus
+    expect(screen.getAllByText(/Dikunci \d+ detik lagi/)).toHaveLength(1);
     const info = screen.getAllByText(/Dikunci \d+ detik lagi/)[0].textContent ?? '';
     const detik = Number(/(\d+)/.exec(info)?.[1]);
     expect(detik).toBeGreaterThanOrEqual(119);
@@ -234,12 +246,13 @@ describe('LockScreen — PIN benar dan salah', () => {
 
   it('"Format PIN lama" → pindah ke panel master dengan petunjuk; percobaan TIDAK bertambah', async () => {
     atur({ pin: true });
-    localStorage.setItem('vault_pin_len', '6');
     m.verifyPinAndGetMaster.mockRejectedValue(new Error('Format PIN lama, setup ulang'));
     tampil();
     ketik('123456');
 
-    await waitFor(() => expect(screen.getByText('Masukkan master password kamu')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Password' })).toHaveAttribute('aria-selected', 'true'));
+    // panel lama keluar dulu (AnimatePresence mode="wait") → pesan dicari dengan findBy; v2.1.0: sebelumnya pesan ini terhapus
+    expect(await screen.findByText(/Format PIN lama\. Masuk dengan master password/)).toBeInTheDocument();
     expect(useAppStore.getState().pinAttempts).toBe(0);
   });
 });
@@ -326,7 +339,6 @@ describe('LockScreen — masuk via recovery phrase & pindah tab', () => {
     const { onUnlocked } = tampil();
     bukaSeed();
     const kolom = await kolomSeed();
-    expect(screen.getByText('Masuk dengan 5 kata recovery phrase')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buka Vault' })).toBeDisabled();
 
     fireEvent.change(kolom, { target: { value: '  abstract echo cash away grow  ' } });

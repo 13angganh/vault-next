@@ -879,7 +879,6 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
         {/* Mode 1: Grid per kata */}
         {seedMode === 'grid' && (
           <>
-            <p className="form-hint">Isi satu kata per kotak</p>
             <div className="seed-grid">
               {seedWords.map((w, i) => (
                 <div key={i} className="seed-grid__item">
@@ -906,9 +905,6 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
         {/* Mode 2: Textarea semua kata sekaligus (pisah spasi) */}
         {seedMode === 'text' && (
           <>
-            <p className="form-hint">
-              Ketik atau tempel semua kata seed phrase, pisahkan dengan spasi. {wordCount} kata.
-            </p>
             <textarea
               className="input form-textarea mono"
               value={seedRawText}
@@ -1027,9 +1023,6 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
         <div className="form-label-row">
           <label className="form-label">Jaringan &amp; Alamat Wallet</label>
         </div>
-        <p className="form-hint">
-          Satu wallet bisa punya lebih dari satu jaringan, dan lebih dari satu alamat per jaringan.
-        </p>
 
         {walletNetworks.map((net) => (
           <div className="crypto-net-card" key={net.id}>
@@ -1296,7 +1289,6 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
               {/* Mode 1: Grid per kode */}
               {backupCodeMode === 'grid' && (
                 <>
-                  <p className="form-hint">Isi satu kode per kotak</p>
                   <div className="seed-grid">
                     {backupCodes.map((c, i) => (
                       <div key={i} className="seed-grid__item">
@@ -1323,9 +1315,6 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
               {/* Mode 2: Textarea semua kode sekaligus (pisah spasi/baris) */}
               {backupCodeMode === 'text' && (
                 <>
-                  <p className="form-hint">
-                    Ketik atau tempel semua kode cadangan, satu per baris atau dipisah spasi. {BACKUP_CODE_COUNT} kode.
-                  </p>
                   <textarea
                     className="input form-textarea mono"
                     value={backupCodesRawText}

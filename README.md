@@ -3,12 +3,23 @@
 **PWA pengelola kata sandi offline** berbasis Next.js (App Router), TypeScript strict, Zustand, dan enkripsi AES-256-GCM.
 Nama lama: Vault Next (repo GitHub tetap `vault-next`).
 
-> **Versi saat ini:** v2.0.0 (redesain total, merek Aurum Vault)  
+> **Versi saat ini:** v2.1.0 (PIN tetap 6 digit, +31 logo, Next.js 16.4.6)  
 > **Repo:** https://github.com/13angganh/vault-next  
 > **Deploy:** Vercel (auto-deploy dari GitHub push)  
 > **Riwayat perubahan:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
+
+## Apa yang baru di v2.1.0
+
+- **PIN tetap 6 digit**, masuk otomatis di digit ke-6 (tanpa tombol Buka). Memperbaiki bug v2.0.0: papan 8 titik, tetapi PIN
+  6 digit tetap lolos lewat tombol Buka. Pilihan PIN 4 digit dihapus.
+- **Layar PIN muat satu layar tanpa scroll** (diukur 568–860 px), footer enkripsi dan label umum dihapus.
+- **+31 logo brand** (total 186): kripto, exchange Indonesia, Nunchuk, Adiraku, Mobile Legends, Clash of Clans, ikon Airdrop.
+- **Teks petunjuk umum dihapus** (mis. "semua data tersimpan di perangkat ini", subtitle login, kalimat penjelasan backup/sinkron).
+- **Next.js 16.3.2 → 16.4.6** (`eslint-config-next` ikut naik).
+
+Detail lengkap di [CHANGELOG.md](CHANGELOG.md).
 
 ## Apa yang baru di v2.0.0
 
@@ -83,7 +94,7 @@ components/
 lib/
   constants.ts       → APP_NAME, APP_VERSION ← SUMBER VERSI (lihat Versioning)
   design-tokens.ts   → Sumber tunggal token non-tema; styles/tokens.css DI-GENERATE (`npm run tokens`)
-  brand-icons.ts     → Pustaka 155 logo brand (data path SVG) + header sumber/lisensi
+  brand-icons.ts     → Pustaka 186 logo brand (data path SVG) + header sumber/lisensi
   attribution.ts     → Sumber/lisensi per logo untuk layar Atribusi (statis, dikunci test)
   navMode.ts         → Gaya navigasi (bottom/sidebar)    pinLength.ts → Panjang PIN (4/6)
   recoveryPhrase.ts  → Generator 5 kata acak            wordlist.ts  → 2048 kata Inggris
@@ -139,9 +150,9 @@ Setiap folder fitur punya `__tests__/` di sebelahnya.
 | `vault_cats`, `vault_networks` | Kategori dan jaringan kustom |
 | `vault_bkp_ts`, `vault_bkp_data`, `vault_bkp_ivl`, `vault_bkp_dism` | Pengingat dan cache backup |
 | **`vault_nav_mode`** (baru v2) | `"bottom"` \| `"sidebar"`; bawaan `"bottom"` |
-| **`vault_pin_len`** (baru v2) | `"4"` \| `"6"`; ABSEN = PIN lama 4–8 digit |
+| ~~`vault_pin_len`~~ (v2.0.0, **tidak dipakai lagi sejak v2.1.0**) | PIN kini selalu 6 digit; sisa kunci diabaikan dan dibersihkan saat PIN dibuat/diganti/dihapus |
 
-Dua kunci baru bersifat opsional (tanpa migrasi). Nilai selain yang tercantum diperlakukan sebagai absen/bawaan.
+`vault_nav_mode` bersifat opsional (tanpa migrasi); nilai selain yang tercantum diperlakukan sebagai bawaan.
 Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 
 ---
@@ -150,14 +161,14 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 
 | Fitur | Keterangan |
 |---|---|
-| PIN 6 digit (4 opsional) | Login cepat; PIN lama 4–8 digit tetap bisa lewat tombol Buka; lockout setelah salah berulang |
+| PIN 6 digit (tetap) | Login cepat, masuk otomatis di digit ke-6; lockout setelah salah berulang. PIN lama buatan v1 yang bukan 6 digit: masuk lewat Master Password, lalu atur PIN baru di Pengaturan |
 | Master Password | Fallback login jika PIN tidak tersedia |
 | Recovery Phrase | 5 kata acak otomatis saat membuat vault; vault lama (frasa diketik manual) tetap bisa dipulihkan |
 | Biometrik (WebAuthn) | Fingerprint / Face ID via platform authenticator |
 | Auto-lock | Timer kunci otomatis (pilihan durasi di Pengaturan) |
 | Lock per-entri | Entri dikunci individual dengan PIN |
 | Kategori | Pemilih kategori lewat sheet vertikal; kategori kustom (ikon + warna) |
-| Logo brand | 155 logo asli dengan pencarian; atribusi di Pengaturan > Tentang |
+| Logo brand | 186 logo asli dengan pencarian; atribusi di Pengaturan > Tentang |
 | Navigasi | Bar bawah atau sidebar (satu saja), dipilih di Pengaturan |
 | Recycle Bin | Hapus → pulihkan sebelum benar-benar dihapus |
 | Backup / Restore | Export `.vault` (juga PDF/ZIP), import `.vault` atau `.json` |
@@ -194,22 +205,27 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 ## Atribusi dan lisensi
 
 - **Aplikasi:** "Seluruh hak dilindungi." (tidak ada file LICENSE open source di repo).
-- **Logo brand (155):** milik pemegang merek masing-masing. Pustaka logo bersumber dari:
+- **Logo brand (186):** milik pemegang merek masing-masing. Pustaka logo bersumber dari:
 
 | Sumber | Lisensi | Logo |
 |---|---|---|
 | Simple Icons | CC0 1.0 | 111 |
 | SVG Logos (MetaMask) | CC0 1.0 | 1 |
-| Web3 Icons | MIT | 9 |
+| Web3 Icons | MIT | 23 |
 | Remix Icon (Grok) | Apache 2.0 | 1 |
-| Arcticons | CC BY-SA 4.0 | 6 |
-| idn-finlogos 2.5.0 | **CC BY-NC 4.0 (hanya nonkomersial)** | 27 |
+| Arcticons | CC BY-SA 4.0 | 9 |
+| idn-finlogos 2.5.0 | **CC BY-NC 4.0 (hanya nonkomersial)** | 28 |
+| Material Design Icons (ikon Airdrop) | Apache 2.0 | 1 |
+| Trust Wallet Assets | MIT (repo); logo milik tiap proyek | 6 |
+| Cryptocurrency Icons (Erik Thiart) | MIT (repo); logo milik tiap proyek | 2 |
+| DefiLlama Icons | **tanpa lisensi tertulis** (logo milik tiap proyek) | 3 |
+| Nunchuk Android | GPL 3.0 (logo milik Nunchuk) | 1 |
 
   Peta per-slug dan tautan ada di layar **Pengaturan > Tentang > Atribusi & lisensi** (`lib/attribution.ts`),
   dikunci `lib/__tests__/attribution.test.ts`: menambah logo `mono`/`line`/`color` tanpa mendaftarkan sumbernya
   menggagalkan test. Teks lengkap lisensi tidak disalin; layar menampilkan nama lisensi + tautan.
-- ⚠️ **27 logo CC BY-NC** tidak boleh dipakai komersial tanpa izin pemegang merek. Tinjau ulang sebelum
-  memonetisasi aplikasi.
+- ⚠️ **28 logo CC BY-NC** dan **3 logo DefiLlama (tanpa lisensi tertulis)** tidak boleh dipakai komersial tanpa izin
+  pemegang merek; logo Nunchuk berasal dari repo GPL 3.0. Tinjau ulang sebelum memonetisasi aplikasi.
 
 ---
 
@@ -218,11 +234,11 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 **Yang diedit MANUAL saat rilis versi baru (2 tempat):**
 
 ```
-lib/constants.ts  → export const APP_VERSION = '2.0.0';   ← edit ini DULUAN
-package.json      → "version": "2.0.0",                    ← lalu samakan manual
+lib/constants.ts  → export const APP_VERSION = '2.1.0';   ← edit ini DULUAN
+package.json      → "version": "2.1.0",                    ← lalu samakan manual
 ```
 
-**Disinkronkan OTOMATIS, JANGAN edit manual:** `public/sw.js` → `const CACHE_VER = 'v2.0.0';`
+**Disinkronkan OTOMATIS, JANGAN edit manual:** `public/sw.js` → `const CACHE_VER = 'v2.1.0';`
 (ditulis ulang dari `APP_VERSION` oleh `npm run sw-version`, juga otomatis lewat `prebuild`).
 `lib/__tests__/swVersion.test.ts` menjaga keduanya tetap sama.
 

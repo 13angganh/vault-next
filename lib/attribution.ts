@@ -25,7 +25,8 @@ export const APP_LICENSE_TEXT = 'Seluruh hak dilindungi.';
 export type AttributionTone = 'free' | 'share' | 'noncommercial';
 
 export interface AttributionSource {
-  id: 'simple-icons' | 'web3icons' | 'remix-icon' | 'svg-logos' | 'arcticons' | 'idn-finlogos';
+  id: 'simple-icons' | 'web3icons' | 'remix-icon' | 'svg-logos' | 'arcticons' | 'idn-finlogos'
+    | 'material-design-icons' | 'trustwallet-assets' | 'cryptocurrency-icons' | 'defillama-icons' | 'nunchuk-android';
   name: string;
   creator: string;
   /** Nama lisensi untuk ditampilkan. */
@@ -54,7 +55,11 @@ export const ATTRIBUTION_SOURCES: readonly AttributionSource[] = [
     licenseUrl: 'https://github.com/0xa3k5/web3icons/blob/main/LICENCE',
     sourceUrl: 'https://github.com/0xa3k5/web3icons',
     note: 'Lisensi MIT: boleh dipakai dan diubah selama pemberitahuan hak cipta dan lisensinya disertakan (lihat teks lisensi).',
-    slugs: ['coinbase', 'trustwallet', 'bitget', 'gateio', 'solflare', 'phantom', 'xrp', 'usdc', 'trx'],
+    slugs: [
+      'coinbase', 'trustwallet', 'bitget', 'gateio', 'solflare', 'phantom', 'xrp', 'usdc', 'trx',
+      'chainlink', 'near', 'uniswap', 'litecoin', 'avalanche', 'sui', 'xaut', 'tao', 'aave', 'render', 'fet',
+      'ton', 'op', 'bybit',
+    ],
   },
   {
     id: 'remix-icon', name: 'Remix Icon', creator: 'Remix Design',
@@ -78,7 +83,7 @@ export const ATTRIBUTION_SOURCES: readonly AttributionSource[] = [
     licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
     sourceUrl: 'https://github.com/Arcticons-Team/Arcticons',
     note: 'Atribusi wajib. Logo ini beserta perubahannya dibagikan dengan lisensi yang sama (CC BY-SA 4.0).',
-    slugs: ['mexc', 'bingx', 'bluewallet', 'wetv', 'maxim', 'traveloka'],
+    slugs: ['mexc', 'bingx', 'bluewallet', 'wetv', 'maxim', 'traveloka', 'mycelium', 'mobilelegends', 'clashofclans'],
   },
   {
     id: 'idn-finlogos', name: 'idn-finlogos 2.5.0', creator: 'Hafidz Noor Fauzi (kurasi koleksi)',
@@ -89,8 +94,48 @@ export const ATTRIBUTION_SOURCES: readonly AttributionSource[] = [
     slugs: [
       'dana', 'ovo', 'gopay', 'shopeepay', 'linkaja', 'brimo', 'mandiri', 'wondr', 'mybca', 'jconnect',
       'seabank', 'jenius', 'jago', 'akulaku', 'vidio', 'tokopedia', 'lazada', 'telkomsel', 'myim3',
-      'myxl', 'axis', 'tri', 'byu', 'smartfren', 'indihome', 'mobilejkn', 'plnmobile',
+      'myxl', 'axis', 'tri', 'byu', 'smartfren', 'indihome', 'mobilejkn', 'plnmobile', 'adira',
     ],
+  },
+  {
+    id: 'material-design-icons', name: 'Material Design Icons', creator: 'Pictogrammers dan kontributor',
+    license: 'Apache 2.0', tone: 'free',
+    licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
+    sourceUrl: 'https://github.com/Templarian/MaterialDesign',
+    note: 'Lisensi Apache 2.0: teks lengkap dan ketentuannya ada di tautan lisensi. Dipakai untuk ikon generik Airdrop (parasut), bukan logo sebuah merek.',
+    slugs: ['airdrop'],
+  },
+  {
+    id: 'trustwallet-assets', name: 'Trust Wallet Assets', creator: 'Trust Wallet dan kontributor',
+    license: 'MIT', tone: 'free',
+    licenseUrl: 'https://github.com/trustwallet/assets/blob/master/LICENSE',
+    sourceUrl: 'https://github.com/trustwallet/assets',
+    note: 'Lisensi MIT berlaku untuk repo; logo tetap milik tiap proyek/merek. Gambar logo diperkecil dan ditanam sebagai WebP; sudut logo bundar diisi warna latarnya.',
+    slugs: ['hyperliquid', 'aster', 'pump', 'ondo', 'virtual', 'jupiter'],
+  },
+  {
+    id: 'cryptocurrency-icons', name: 'Cryptocurrency Icons (Erik Thiart)', creator: 'Erik Thiart',
+    license: 'MIT', tone: 'free',
+    licenseUrl: 'https://github.com/ErikThiart/cryptocurrency-icons/blob/master/LICENSE',
+    sourceUrl: 'https://github.com/ErikThiart/cryptocurrency-icons',
+    note: 'Lisensi MIT berlaku untuk repo; logo tetap milik tiap proyek/merek. Gambar logo diperkecil dan ditanam sebagai WebP.',
+    slugs: ['tokocrypto', 'pintu'],
+  },
+  {
+    id: 'defillama-icons', name: 'DefiLlama Icons', creator: 'DefiLlama',
+    license: 'Tanpa lisensi tertulis', tone: 'noncommercial',
+    licenseUrl: 'https://github.com/DefiLlama/icons',
+    sourceUrl: 'https://github.com/DefiLlama/icons',
+    note: 'Repo tidak mencantumkan lisensi; logo milik tiap proyek/merek. Pakai hanya untuk keperluan pribadi nonkomersial; penggunaan komersial memerlukan izin pemegang merek.',
+    slugs: ['lighter', 'evedex', 'indodax'],
+  },
+  {
+    id: 'nunchuk-android', name: 'Nunchuk Android', creator: 'Nunchuk',
+    license: 'GPL 3.0', tone: 'share',
+    licenseUrl: 'https://www.gnu.org/licenses/gpl-3.0.html',
+    sourceUrl: 'https://github.com/nunchuk-io/nunchuk-android',
+    note: 'Logo Nunchuk diambil dari vektor resmi di repo GPL 3.0 miliknya; merek tetap milik Nunchuk. Berkas ini beserta perubahannya mengikuti lisensi yang sama.',
+    slugs: ['nunchuk'],
   },
 ];
 

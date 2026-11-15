@@ -1,57 +1,45 @@
 /**
- * lib/__tests__/pinLength.test.ts — Aurum Vault v2.0.0 (Tahap 4)
+ * lib/__tests__/pinLength.test.ts — Aurum Vault v2.1.0
  *
- * Kunci BARU vault_pin_len ("4" | "6"), opsional, tanpa migrasi (kontrak data):
- * ABSEN = PIN lama dengan panjang bebas 4–8 digit → layar login memakai papan
- * 8 digit + tombol Buka. Nilai selain "4"/"6" dianggap ABSEN (bukan salah satu panjang).
+ * Panjang PIN TETAP 6 digit (permintaan pemilik proyek: "6 digit sebagai default dan tetap").
+ * Sebelumnya (v2.0.0) ada kunci vault_pin_len ("4" | "6") dan jalur PIN lama dengan papan 8 digit +
+ * tombol Buka — bug: papan 8 titik, tetapi memasukkan 6 digit tetap lolos. Kini tidak ada pilihan
+ * panjang dan tidak ada yang dibaca dari penyimpanan. Kunci lama hanya dibersihkan (clearPinLength).
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { getPinLength, setPinLength, clearPinLength, DEFAULT_PIN_LENGTH } from '@/lib/pinLength';
+import * as pinLengthModule from '@/lib/pinLength';
+import { PIN_LENGTH, clearPinLength } from '@/lib/pinLength';
 
 beforeEach(() => { localStorage.clear(); });
 afterEach(() => { vi.restoreAllMocks(); });
 
-describe('pinLength', () => {
-  it('PIN baru bawaan 6 digit (keputusan D5)', () => {
-    expect(DEFAULT_PIN_LENGTH).toBe(6);
+describe('pinLength — tetap 6 digit', () => {
+  it('PIN_LENGTH = 6 (literal independen)', () => {
+    expect(PIN_LENGTH).toBe(6);
   });
 
-  it('ABSEN → null (jalur PIN lama: papan 8 digit + tombol Buka)', () => {
-    expect(getPinLength()).toBeNull();
+  it('tidak ada lagi pembaca/penulis panjang: hanya PIN_LENGTH dan clearPinLength yang diekspor', () => {
+    expect(Object.keys(pinLengthModule).sort()).toEqual(['PIN_LENGTH', 'clearPinLength']);
   });
 
-  it('setPinLength(4) dan (6) tersimpan di kunci vault_pin_len sebagai string dan terbaca kembali', () => {
-    setPinLength(4);
-    expect(localStorage.getItem('vault_pin_len')).toBe('4');
-    expect(getPinLength()).toBe(4);
-
-    setPinLength(6);
-    expect(localStorage.getItem('vault_pin_len')).toBe('6');
-    expect(getPinLength()).toBe(6);
-  });
-
-  it('nilai selain "4"/"6" diperlakukan seperti ABSEN (null), bukan ditebak', () => {
-    for (const aneh of ['5', '8', '', 'abc', '04', ' 6', '6.0']) {
-      localStorage.setItem('vault_pin_len', aneh);
-      expect(getPinLength(), `nilai "${aneh}"`).toBeNull();
+  it('nilai di kunci lama vault_pin_len (v2.0.0) TIDAK memengaruhi panjang', () => {
+    for (const lama of ['4', '6', '5', '8', '', 'abc']) {
+      localStorage.setItem('vault_pin_len', lama);
+      expect(PIN_LENGTH, `vault_pin_len="${lama}"`).toBe(6);
     }
   });
 
-  it('clearPinLength menghapus kunci sehingga kembali ke jalur PIN lama', () => {
-    setPinLength(4);
+  it('clearPinLength menghapus sisa kunci lama vault_pin_len dan tidak menyentuh kunci lain', () => {
+    localStorage.setItem('vault_pin_len', '4');
+    localStorage.setItem('vault_pin', 'x');
     clearPinLength();
     expect(localStorage.getItem('vault_pin_len')).toBeNull();
-    expect(getPinLength()).toBeNull();
+    expect(localStorage.getItem('vault_pin')).toBe('x');
   });
 
   it('localStorage rusak/ditolak (mode privat) tidak pernah melempar galat', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('ditolak'); });
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('ditolak'); });
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('ditolak'); });
-
-    expect(getPinLength()).toBeNull();
-    expect(() => setPinLength(6)).not.toThrow();
     expect(() => clearPinLength()).not.toThrow();
   });
 });

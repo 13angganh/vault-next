@@ -23,7 +23,7 @@ import {
 } from '../vaultService';
 import { decrypt, hashStr } from '../crypto';
 import * as storage from '../storage';
-import { getPinLength, setPinLength } from '../pinLength';
+import { PIN_LENGTH } from '../pinLength';
 import { useNavMode } from '../navMode';
 import { generateRecoveryPhrase, RECOVERY_WORD_COUNT } from '../recoveryPhrase';
 import { getBrandIconBySlug } from '../brand-icons';
@@ -62,7 +62,6 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
     'lib/types.ts':       '4322df6d6d4849fee2c12f2d31a93a71eb129a5655e0ebfbfe49dc29e260d61e',
     'lib/crypto.ts':      'bc32b349128399d2ee0746180d662a9406be08f2eb0dfce7e76038b534950cc1',
     'lib/storage.ts':     '8231d3d760b22780e3b3e8f2084a572da7fbfaefe26fbd68c3b6906903c38a18',
-    'package-lock.json':  '375f56d236c45c1ce954dc5717c1ca81ee881acbd974e52281eba958cbf6a8dc',
     'vercel.json':        '92c28f06ff8c497bcc296364138ea79bed60537f3bf2060fd925cc8962959fd8',
     'next.config.js':     'a3855463a373541a66b566708d3c6964ff80b937541d3148c22b4bffbdd51fbd',
     'eslint.config.mjs':  '83e7a5fd48aa6fe057ede8a8d776b274e3d66eba5fff1719d16683c22f86d030',
@@ -74,14 +73,38 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
     });
   }
 
+  // v2.1.0: pembaruan Next.js 16.3.2 → 16.4.6 diminta pemilik proyek — SATU-SATUNYA perubahan dependensi sejak v1.11.0.
+  // Kontrak "tanpa dependensi baru" tetap dijaga: package.json harus identik dengan v1.11.0 setelah pembaruan itu dibatalkan.
+  // package-lock.json berubah karena pembaruan itu → dikunci ulang ke baseline v2.1.0 di bawah (perubahan berikutnya wajib disengaja).
+  it('package-lock.json identik byte-per-byte dengan baseline v2.1.0 (Next.js 16.4.6)', () => {
+    expect(fileSha('package-lock.json')).toBe('55893dacc1888528be2d9acf4447e6f7a3b8297c9c3b13657c97cb5cc21b8857');
+  });
+
+  it('package-lock.json konsisten dengan package.json untuk Next.js dan eslint-config-next', () => {
+    const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf-8'));
+    const pk = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8'));
+    expect(lock.packages['node_modules/next'].version).toBe(pk.dependencies.next);
+    expect(lock.packages['node_modules/next'].version).toBe('16.4.6');
+    expect(lock.packages['node_modules/eslint-config-next'].version).toMatch(/^16\.4\./);
+    expect(lock.packages[''].dependencies.next).toBe('16.4.6');
+  });
+
   it('public/sw.js identik dengan v1.11.0 selain baris CACHE_VER (diubah hanya lewat npm run sw-version)', () => {
     const neutral = (s: string) => s.replace(/^const CACHE_VER .*$/m, 'CACHE_VER_LINE');
     expect(fileSha('public/sw.js', neutral)).toBe('bf24b4bab7cc23d68889e7e725124f1466735b8e91e68cbb19e76d8d227aabbe');
   });
 
-  it('package.json: skrip npm + dependencies + devDependencies tidak berubah (tanpa dependensi baru)', () => {
+  it('package.json: skrip npm + dependencies + devDependencies identik dengan v1.11.0 KECUALI pembaruan Next.js v2.1.0 (tanpa dependensi baru)', () => {
     const pk = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8'));
-    const canon = JSON.stringify({ scripts: pk.scripts, dependencies: pk.dependencies, devDependencies: pk.devDependencies });
+    const deps = { ...pk.dependencies };
+    const dev = { ...pk.devDependencies };
+    // pembaruan yang disengaja: harus persis ini …
+    expect(deps.next).toBe('16.4.6');
+    expect(dev['eslint-config-next']).toBe('^16.4.6');
+    // … dan setelah dibatalkan, SEMUANYA harus sama dengan v1.11.0 (menangkap dependensi lain yang berubah/bertambah)
+    deps.next = '16.3.2';
+    dev['eslint-config-next'] = '^16.3.2';
+    const canon = JSON.stringify({ scripts: pk.scripts, dependencies: deps, devDependencies: dev });
     expect(sha(canon)).toBe('80a717f9b9cacb692d05c8ffbcc55dca40dcd15f5c9295cea8ee6936f20f3df4');
   });
 });
@@ -118,18 +141,15 @@ describe('Kontrak 2 — kunci penyimpanan: yang ada tidak berubah, hanya 2 kunci
     expect(unexpected).toEqual([]);
   });
 
-  it('vault_pin_len & vault_nav_mode ditulis dengan nama dan format yang dijanjikan', () => {
-    setPinLength(4);  expect(localStorage.getItem('vault_pin_len')).toBe('4');
-    setPinLength(6);  expect(localStorage.getItem('vault_pin_len')).toBe('6');
+  it('vault_nav_mode ditulis dengan nama dan format yang dijanjikan; vault_pin_len TIDAK lagi ditulis (PIN tetap 6 digit, v2.1.0)', () => {
     useNavMode.getState().setMode('sidebar'); expect(localStorage.getItem('vault_nav_mode')).toBe('sidebar');
     useNavMode.getState().setMode('bottom');  expect(localStorage.getItem('vault_nav_mode')).toBe('bottom');
+    expect(localStorage.getItem('vault_pin_len')).toBeNull();
   });
 
-  it('vault_pin_len ABSEN = PIN lama (null, panjang bebas 4–8); nilai tak dikenal diperlakukan sama', () => {
-    expect(getPinLength()).toBeNull();
-    localStorage.setItem('vault_pin_len', '5'); expect(getPinLength()).toBeNull();
-    localStorage.setItem('vault_pin_len', '4'); expect(getPinLength()).toBe(4);
-    localStorage.setItem('vault_pin_len', '6'); expect(getPinLength()).toBe(6);
+  it('panjang PIN tetap 6; sisa kunci lama vault_pin_len (v2.0.0) diabaikan, bukan diterjemahkan', () => {
+    expect(PIN_LENGTH).toBe(6);
+    for (const lama of ['4', '5', '6', '8']) { localStorage.setItem('vault_pin_len', lama); expect(PIN_LENGTH).toBe(6); }
   });
 });
 
@@ -216,11 +236,11 @@ describe('Kontrak 4 — vault pengguna lama (localStorage hasil v1.11.0) tetap t
     await expect(unlockVault('salah-total')).rejects.toThrow(/Password salah/);
   }, 60000);
 
-  it('PIN lama 5 digit tetap bisa membuka (vault_pin_len absen → getPinLength() null)', async () => {
+  it('PIN lama 5 digit tetap diverifikasi layanan (data lama utuh); layar login v2.1.0 hanya 6 digit, jadi PIN non-6 digit masuk lewat master password', async () => {
     loadSnapshot();
     expect(hasPinSetup()).toBe(true);
-    expect(getPinLength()).toBeNull();
     expect(SNAP.pin).toHaveLength(5);
+    expect(SNAP.pin.length).not.toBe(PIN_LENGTH);
     expect(await verifyPinAndGetMaster(SNAP.pin)).toBe(SNAP.masterPw);
     await expect(verifyPinAndGetMaster('00000')).rejects.toThrow(/PIN salah/);
   }, 60000);
@@ -235,7 +255,7 @@ describe('Kontrak 4 — vault pengguna lama (localStorage hasil v1.11.0) tetap t
 
   it('removePin menghapus vault_pin, vault_pin_skip DAN vault_pin_len', async () => {
     loadSnapshot();
-    setPinLength(6);
+    localStorage.setItem('vault_pin_len', '6'); // sisa v2.0.0
     localStorage.setItem('vault_pin_skip', 'true');
     removePin();
     expect(localStorage.getItem('vault_pin')).toBeNull();

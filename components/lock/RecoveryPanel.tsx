@@ -48,7 +48,6 @@ export function RecoveryPanel({ loading, error, onSubmit }: RecoveryPanelProps) 
         <TriangleAlert size={20} className="rcv-warn__icon" />
         <span className="rcv-warn__text">
           Recovery phrase hanya digunakan untuk <strong>memulihkan master password</strong>.
-          Pastikan kamu berada di tempat aman.
         </span>
       </div>
 

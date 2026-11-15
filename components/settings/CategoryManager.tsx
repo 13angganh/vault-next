@@ -447,11 +447,6 @@ export function CategoryManager({ onClose }: CategoryManagerProps) {
         </div>
 
         <div className="cat-manager-form-body">
-          <p className="form-hint">
-            Atur field apa saja yang muncul di form saat menambah/edit entri kategori ini.
-            Field bawaan tidak bisa dihapus, tapi namanya bisa diubah.
-          </p>
-
           <div className="field-editor-list">
             {formFields.map((f) => {
               const isBuiltin = KNOWN_ENTRY_KEYS.has(f.key);
@@ -750,7 +745,6 @@ export function CategoryManager({ onClose }: CategoryManagerProps) {
         {customCatCount === 0 ? (
           <div className="cat-manager__empty">
             <p>Belum ada kategori custom.</p>
-            <p>Tap tombol + di bawah untuk menambahkan.</p>
           </div>
         ) : (
           <div className="cat-manager__list">

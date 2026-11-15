@@ -5,6 +5,47 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.1.0 — PIN tetap 6 digit, layar PIN tanpa scroll, +31 logo, Next.js 16.4.6 (2026-11-13)
+
+**MINOR (multi-perbaikan + fitur).** Data, backup, kripto, dan format `.vault` tidak berubah.
+
+### Diperbaiki
+- **PIN tetap 6 digit.** Sebelumnya PIN lama (tanpa `vault_pin_len`) tampil sebagai papan 8 titik + tombol Buka dan menerima
+  4–8 digit, sehingga memasukkan 6 digit di papan 8 titik tetap lolos. Kini papan selalu 6 titik, masuk otomatis di digit
+  ke-6, tombol Buka dan petunjuk "Ketuk Buka…" dihapus, dan papan (juga keyboard fisik) tidak bisa melebihi 6 digit.
+  Pilihan PIN 4 digit di Pengaturan dihapus; PIN baru wajib tepat 6 digit.
+- **Layar login PIN tanpa scroll.** Sebelumnya meluap 26 px pada layar setinggi 775 px (diukur di browser). Footer
+  "Terenkripsi AES-256 · tanpa server", label "Masukkan PIN", dan pemberitahuan kunci ganda dihapus; ukuran tombol angka
+  kini menyesuaikan tinggi layar (`--key`, minimum 44 px). Diukur tanpa scroll pada tinggi 568–860 px.
+- **Pesan "Format PIN lama…" tidak pernah tampil** (terhapus oleh `goPanel` tepat setelah diset); urutannya diperbaiki.
+
+### Ditambah
+- **31 logo brand** (155 → 186): Mycelium, Evedex, Nunchuk Wallet, Adiraku (Adira Finance), ikon Airdrop Crypto, Hyperliquid,
+  TON (Telegram Wallet), OP (Optimism), LINK, NEAR, UNI, LTC, AVAX, SUI, XAUT, TAO, AAVE, ONDO, Aster, PUMP, Jupiter,
+  RENDER, Lighter (LIT), VIRTUAL, FET, Bybit, Tokocrypto, Indodax, Pintu, Mobile Legends, Clash of Clans.
+  Lima sumber baru didaftarkan di layar Atribusi & lisensi (Material Design Icons, Trust Wallet Assets, Cryptocurrency Icons,
+  DefiLlama Icons, Nunchuk Android). Logo bergambar diperkecil ke WebP 112 px (kecil, tertanam sebagai data URI).
+- **Belum ada logo resmi yang ditemukan untuk:** Triv dan Unich Wallet (tidak dipakai tile huruf pengganti).
+
+### Dihapus (teks petunjuk umum)
+- Subtitle di bawah judul layar login, footer enkripsi, label "Masukkan PIN", teks "Terenkripsi · Sepenuhnya offline" di layar
+  pembuka, sub-judul hero Pengaturan, deskripsi baris Pengaturan, kalimat footer "semua data tersimpan di perangkat ini",
+  petunjuk pilihan navigasi, info-box Backup/Pulihkan/Sinkron, kalimat penjelas Pengingat Backup, klaim keamanan di
+  dialog biometrik, petunjuk form (seed/kode/jaringan), dan deskripsi empty state. Peringatan yang menyangkut keselamatan
+  data (konfirmasi hapus/ganti, mode Ganti vs Gabungkan, recovery phrase) dipertahankan.
+
+### Diperbarui
+- **Next.js 16.3.2 → 16.4.6** dan `eslint-config-next` `^16.3.2` → `^16.4.6` (React 19.2.4 tetap, masih dalam rentang peer).
+  Kontrak "tanpa dependensi baru" di `dataCompat.test.ts` dipertahankan: package.json harus identik dengan v1.11.0 setelah
+  pembaruan ini dibatalkan; `package-lock.json` dikunci ulang ke baseline v2.1.0.
+
+### Kompatibilitas data
+- Kunci `vault_pin_len` (v2.0.0) tidak lagi dibaca atau ditulis; sisanya dibersihkan saat PIN dibuat/diganti/dihapus.
+- **PIN lama buatan v1 yang bukan 6 digit** tidak bisa diketik di papan 6 titik: masuk lewat Master Password, lalu atur PIN
+  baru di Pengaturan > PIN (verifikasi PIN lama di sana tetap menerima sampai 8 digit).
+
+---
+
 ## v2.0.0 — Aurum Vault: redesain total (2026-11-09)
 
 **MAJOR karena redesain total dan ganti merek, BUKAN karena format data.** Data, backup, kripto, dan kunci

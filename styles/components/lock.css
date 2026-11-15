@@ -616,13 +616,6 @@
   margin-bottom: 8px;
 }
 
-.setup-done-desc {
-  font-size: var(--text-sm);
-  color: var(--muted2);
-  line-height: 1.7;
-  margin-bottom: var(--space-6);
-}
-
 .setup-summary {
   /* v1.11.0 (Tahap 6 QA final): konsisten dgn kartu lain — gradient
      hangat + radius naik md(12px)->lg(16px). */
@@ -825,11 +818,6 @@
   color: var(--muted2);
   line-height: 1.6;
   margin: 0;
-}
-
-.bio-modal__state-hint {
-  font-size: var(--text-sm);
-  color: var(--muted);
 }
 
 .bio-modal__state-label {

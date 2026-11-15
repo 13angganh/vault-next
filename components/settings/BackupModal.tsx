@@ -7,7 +7,7 @@
  */
 
 import { useState, useRef }  from 'react';
-import { X, Cloud, Upload, Download, RefreshCw, Eye, EyeOff, Copy, Check, AlertTriangle, Plus, FolderOpen, ShieldCheck , Loader2 } from 'lucide-react';
+import { X, Cloud, Upload, Download, RefreshCw, Eye, EyeOff, Copy, Check, Plus, FolderOpen, ShieldCheck, Loader2 } from 'lucide-react';
 import { useAppStore }        from '@/lib/store/appStore';
 import { exportBackup, importBackup, saveVault } from '@/lib/vaultService';
 import { lsSet, LS_BACKUP }  from '@/lib/storage';
@@ -296,11 +296,6 @@ export function BackupModal({ onClose }: BackupModalProps) {
 
           {/* ── BACKUP (EXPORT) — always rendered ── */}
           <div className="backup-section backup-section--visible" style={{ display: tab === 'export' ? 'block' : 'none' }}>
-              <div className="backup-info-box">
-                <p>Backup semua entri ke file <code>.vault</code> yang terenkripsi.</p>
-                <p>File ini bisa dipulihkan di perangkat lain atau disimpan sebagai cadangan.</p>
-              </div>
-
               <div className="backup-stat-row">
                 <div className="backup-stat">
                   <span className="backup-stat__val">{store.vault.length}</span>
@@ -348,11 +343,6 @@ export function BackupModal({ onClose }: BackupModalProps) {
 
           {/* ── PULIHKAN (IMPORT) — always rendered ── */}
           <div className="backup-section" style={{ display: tab === 'import' ? 'block' : 'none' }}>
-              <div className="backup-info-box backup-info-box--warn">
-                <p><AlertTriangle size={14} style={{display:'inline', verticalAlign:'middle', marginRight:4}} /> Pulihkan akan memuat data dari file backup.</p>
-                <p>Pilih mode <strong>Ganti</strong> atau <strong>Gabungkan</strong>.</p>
-              </div>
-
               {/* Mode selector */}
               <div className="backup-mode-row">
                 <button
@@ -436,11 +426,6 @@ export function BackupModal({ onClose }: BackupModalProps) {
 
           {/* ── SINKRON — always rendered ── */}
           <div className="backup-section" style={{ display: tab === 'sync' ? 'block' : 'none' }}>
-              <div className="backup-info-box">
-                <p>Sinkron manual via copy-paste teks terenkripsi.</p>
-                <p>Tidak butuh internet — 100% offline & aman.</p>
-              </div>
-
               {/* Mode: Kirim / Terima */}
               <div className="backup-mode-row">
                 <button
@@ -460,9 +445,6 @@ export function BackupModal({ onClose }: BackupModalProps) {
               {/* KIRIM */}
               {syncMode === 'send' && (
                 <>
-                  <p className="backup-mode-desc">
-                    Buat teks terenkripsi, salin, lalu tempel di perangkat penerima.
-                  </p>
                   {!syncText ? (
                      <Button variant="primary" className="backup-action-btn" onClick={handleSyncGenerate} disabled={syncing}>
                        {syncing
@@ -494,9 +476,6 @@ export function BackupModal({ onClose }: BackupModalProps) {
               {/* TERIMA */}
               {syncMode === 'receive' && (
                 <>
-                  <p className="backup-mode-desc">
-                    Tempel teks sinkron dari perangkat pengirim, lalu masukkan passwordnya.
-                  </p>
                   <div className="form-group">
                     <label className="form-label">Teks Sinkron (dari perangkat lain)</label>
                     <textarea

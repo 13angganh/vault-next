@@ -4,15 +4,11 @@ import { useState, useCallback, useEffect } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { DUR, EASE } from '@/lib/animation';
 import { Button } from '@/components/ui/primitives';
-import {
-  Sun, Moon, KeyRound, Lock, Fingerprint,
-  RefreshCw, ArrowLeft, Plus, Loader2, Eye, EyeOff, ShieldCheck, Hash,
-} from 'lucide-react';
+import { Sun, Moon, KeyRound, Fingerprint, RefreshCw, ArrowLeft, Plus, Loader2, Eye, EyeOff, Hash } from 'lucide-react';
 import { VaultIcon }          from '@/components/common/LoadingScreen';
-import { APP_VERSION }        from '@/lib/constants';
 import { useTheme }           from '@/components/providers/ThemeProvider';
 import { PINPad }             from './PINPad';
-import { getPinLength } from '@/lib/pinLength';
+import { PIN_LENGTH } from '@/lib/pinLength';
 import { RecoveryPanel }      from './RecoveryPanel';
 import { SetupFlow }          from './SetupFlow';
 import { BiometricHintModal } from './BiometricHintModal';
@@ -119,7 +115,7 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
 
   const handlePinSubmit = useCallback(async () => {
     if (pinLocked) { setError(`PIN dikunci. Coba lagi dalam ${lockRemain} detik.`); return; }
-    if (pinBuf.length < 4) { setError('PIN minimal 4 digit'); return; }
+    if (pinBuf.length !== PIN_LENGTH) { setError(`PIN harus ${PIN_LENGTH} digit`); return; }
     setLoading(true); setError('');
     try {
       const masterPw = await verifyPinAndGetMaster(pinBuf);
@@ -130,8 +126,8 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
       clearPin();
       const msg = (e as Error).message ?? 'PIN salah';
       if (msg.includes('Format PIN lama')) {
+        goPanel('master'); // goPanel mengosongkan galat — set pesan SETELAHNYA agar tampil (v2.1.0: sebelumnya terhapus)
         setError('Format PIN lama. Masuk dengan master password, lalu setup ulang PIN.');
-        goPanel('master');
       } else {
         incrementPinAttempts();
         const next = pinAttempts + 1;
@@ -171,20 +167,12 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
   };
 
   const hasPin   = hasPinSetup();
-  const pinLen   = getPinLength();
   const showTabs = panel === 'pin' || panel === 'master' || panel === 'seed';
   const tabs: { id: Panel; label: string; icon: React.ReactNode }[] = [
     ...(hasPin ? [{ id: 'pin' as Panel, label: 'PIN', icon: <Hash size={14} /> }] : []),
     { id: 'master', label: 'Password', icon: <KeyRound size={14} /> },
     { id: 'seed',   label: 'Seed',     icon: <RefreshCw size={14} /> },
   ];
-  const subtitle: Record<Panel, string> = {
-    pin:      'Masukkan PIN untuk membuka brankas',
-    master:   'Masukkan master password kamu',
-    seed:     'Masuk dengan 5 kata recovery phrase',
-    recovery: 'Pulihkan akses ke brankas',
-    setup:    'Buat brankas pribadi yang terenkripsi',
-  };
 
   return (
     <>
@@ -199,7 +187,6 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
             <VaultIcon size={88} />
           </div>
           <h1 className="ls2-title"><span>Aurum</span> Vault</h1>
-          <p className="ls2-sub">{subtitle[panel]}</p>
         </div>
 
         {showTabs && (
@@ -221,18 +208,12 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
               animate={prefersReduced ? {} : { opacity: 1, y: 0 }}
               exit={prefersReduced ? {} : { opacity: 0, y: -8 }}
               transition={{ duration: DUR.normal, ease: EASE.out }}>
-              {pinLocked && (
-                <div className="ls-notice ls-notice--warn">
-                  <Lock size={12} />
-                  <span>Dikunci {lockRemain} detik lagi…</span>
-                </div>
-              )}
-
               <PINPad
                 value={pinBuf}
-                maxLen={pinLen ?? 8}
+                maxLen={PIN_LENGTH}
+                label=""
                 onDigit={(d) => {
-                  if (!pinLocked && !loading) {
+                  if (!pinLocked && !loading && pinBuf.length < PIN_LENGTH) {
                     appendPin(d);
                     setError('');
                   }
@@ -248,11 +229,7 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
                 locked={pinLocked}
                 lockedLabel={`Dikunci ${lockRemain} detik lagi…`}
                 error={error}
-                sublabel={pinLen === null ? 'Ketuk Buka setelah memasukkan PIN' : undefined}
               />
-              {pinLen === null && (
-                <button type="button" className="btn btn-primary ls2-pin-open" onClick={handlePinSubmit} disabled={loading || pinLocked || pinBuf.length < 4}>Buka</button>
-              )}
             </motion.div>
           )}
 
@@ -384,7 +361,6 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
           )}
         </div>
 
-        <p className="ls2-note"><ShieldCheck size={13} /> Terenkripsi AES-256 · tanpa server · v{APP_VERSION}</p>
         <div className="ls2-sp" aria-hidden="true" />
       </div>
       {showBiometric && (
