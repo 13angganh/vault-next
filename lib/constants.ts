@@ -28,10 +28,14 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * 2.1.0 = MINOR: PIN tetap 6 digit (tanpa tombol Buka), layar PIN tanpa scroll, +31 logo brand,
  * teks petunjuk umum dihapus. Data, kripto, kunci penyimpanan, dan format backup tidak berubah.
  *
+ * 2.2.0 = MINOR: kartu Bank menampilkan No. Rekening (bankAccountNo) di atas Username agar siap salin, +24 logo brand
+ * (186 → 210; Mobile Legends dan Clash of Clans diganti logo asli). Kartu hanya MEMBACA field yang sudah tersimpan sejak
+ * v1.10.2: data, kripto, kunci penyimpanan, dan format backup tidak berubah.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 
 /** Auto-lock default timeout (menit) */
 export const AUTO_LOCK_DEFAULT_MIN = 5;

@@ -47,10 +47,10 @@ describe('AttributionPanel — aplikasi', () => {
     expect(app.getByText(APP_LICENSE_TEXT)).toBeInTheDocument();
   });
 
-  it('versi yang tampil mengikuti APP_VERSION (2.1.0), bukan angka yang ditulis ulang', () => {
+  it('versi yang tampil mengikuti APP_VERSION (2.2.0), bukan angka yang ditulis ulang', () => {
     render(<AttributionPanel />);
-    expect(APP_VERSION).toBe('2.1.0');
-    expect(screen.getByText('Versi 2.1.0')).toBeInTheDocument();
+    expect(APP_VERSION).toBe('2.2.0');
+    expect(screen.getByText('Versi 2.2.0')).toBeInTheDocument();
   });
 });
 
@@ -63,12 +63,13 @@ describe('AttributionPanel — logo brand', () => {
     expect(screen.getByText(LOGO_CHANGES_NOTE)).toBeInTheDocument();
   });
 
-  it('tepat sebelas kartu sumber, berurutan sesuai data, masing-masing berjudul h5', () => {
+  it('tepat tiga belas kartu sumber, berurutan sesuai data, masing-masing berjudul h5', () => {
     render(<AttributionPanel />);
     const judul = screen.getAllByRole('heading', { level: 5 }).map((h) => h.textContent);
     expect(judul).toEqual([
       'Simple Icons', 'Web3 Icons', 'Remix Icon', 'SVG Logos', 'Arcticons', 'idn-finlogos 2.5.0',
       'Material Design Icons', 'Trust Wallet Assets', 'Cryptocurrency Icons (Erik Thiart)', 'DefiLlama Icons', 'Nunchuk Android',
+      'Dashboard Icons (Homarr Labs)', 'Tangkapan layar dari pemilik proyek',
     ]);
     expect(judul).toEqual(ATTRIBUTION_SOURCES.map((s) => s.name));
   });
@@ -80,6 +81,7 @@ describe('AttributionPanel — logo brand', () => {
       ['SVG Logos', 'CC0 1.0'], ['Arcticons', 'CC BY-SA 4.0'], ['idn-finlogos 2.5.0', 'CC BY-NC 4.0'],
       ['Material Design Icons', 'Apache 2.0'], ['Trust Wallet Assets', 'MIT'], ['Cryptocurrency Icons (Erik Thiart)', 'MIT'],
       ['DefiLlama Icons', 'Tanpa lisensi tertulis'], ['Nunchuk Android', 'GPL 3.0'],
+      ['Dashboard Icons (Homarr Labs)', 'Apache 2.0'], ['Tangkapan layar dari pemilik proyek', 'Tanpa lisensi tertulis'],
     ];
     for (const [nama, lisensi] of harapan) expect(within(kartu(nama)).getByText(lisensi, { selector: 'span' })).toBeInTheDocument();
   });
@@ -89,12 +91,15 @@ describe('AttributionPanel — logo brand', () => {
     expect(within(kartu('Web3 Icons')).getByText('Coinbase, Trust Wallet, Bitget, Gate.io, Solflare, Phantom, XRP, USDC (USD Coin), TRX (TRON), LINK (Chainlink), NEAR, UNI (Uniswap), LTC (Litecoin), AVAX (Avalanche), SUI, XAUT (Tether Gold), TAO (Bittensor), AAVE, RENDER, FET (Fetch.ai), TON (Telegram Wallet), OP (Optimism), Bybit')).toBeInTheDocument();
     expect(within(kartu('Remix Icon')).getByText('Grok')).toBeInTheDocument();
     expect(within(kartu('SVG Logos')).getByText('MetaMask')).toBeInTheDocument();
-    expect(within(kartu('Arcticons')).getByText('MEXC, BingX, Blue Wallet, Mycelium, Mobile Legends, Clash of Clans, WeTV, Maxim, Traveloka')).toBeInTheDocument();
-    // idn-finlogos: 28 nama, ada DANA, BRImo, dan Adiraku, tidak ada MetaMask/Grok
+    expect(within(kartu('Arcticons')).getByText('MEXC, BingX, Blue Wallet, Mycelium, WeTV, Maxim, Traveloka')).toBeInTheDocument();
+    // idn-finlogos: 35 nama, ada DANA, BRImo, dan Adiraku, tidak ada MetaMask/Grok
     const idn = kartu('idn-finlogos 2.5.0');
     const daftar = within(idn).getByText(/^DANA, OVO, GoPay,/).textContent ?? '';
     const nama = daftar.split(', ');
-    expect(nama).toHaveLength(28);
+    expect(nama).toHaveLength(35);
+    expect(nama).toContain('Prime Video');
+    expect(nama).toContain('Blu by BCA');
+    expect(nama).toContain('JMO (BPJS Ketenagakerjaan)');
     expect(nama).toContain('Adiraku (Adira Finance)');
     expect(nama).toContain('BRImo (BRI)');
     expect(nama).toContain('PLN Mobile');
@@ -106,11 +111,16 @@ describe('AttributionPanel — logo brand', () => {
     expect(within(kartu('Cryptocurrency Icons (Erik Thiart)')).getByText('Tokocrypto, Pintu')).toBeInTheDocument();
     expect(within(kartu('DefiLlama Icons')).getByText('LIT (Lighter), Evedex, Indodax')).toBeInTheDocument();
     expect(within(kartu('Nunchuk Android')).getByText('Nunchuk Wallet')).toBeInTheDocument();
+    // sumber baru v2.2.0: daftar nama literal (urutan pustaka)
+    expect(within(kartu('Dashboard Icons (Homarr Labs)')).getByText('Tenda, Mercusys')).toBeInTheDocument();
+    expect(within(kartu('Tangkapan layar dari pemilik proyek')).getByText(
+      'Dola AI, Ajaib, Pluang, FLOQ, Bale by BTN, Triv, Unich Wallet, Mobile Legends, Clash of Clans, Realme, Infinix, Totolink, TeraBox, Adobe Express',
+    )).toBeInTheDocument();
     // Simple Icons: tidak ada paragraf daftar nama (hanya meta jumlah + catatan)
     expect(within(kartu('Simple Icons')).queryByText(/Claude/)).not.toBeInTheDocument();
   });
 
-  it('jumlah logo per kartu: 111 / 23 / 1 / 1 / 9 / 28 / 1 / 6 / 2 / 3 / 1 (total 186 = seluruh pustaka)', () => {
+  it('jumlah logo per kartu: 114 / 23 / 1 / 1 / 7 / 35 / 1 / 6 / 2 / 3 / 1 / 2 / 14 (total 210 = seluruh pustaka)', () => {
     render(<AttributionPanel />);
     const jumlah = (nama: string) => {
       const m = (within(kartu(nama)).getByText(/^\d+ logo/).textContent ?? '').match(/^(\d+) logo/);
@@ -119,25 +129,28 @@ describe('AttributionPanel — logo brand', () => {
     const angka = [
       'Simple Icons', 'Web3 Icons', 'Remix Icon', 'SVG Logos', 'Arcticons', 'idn-finlogos 2.5.0',
       'Material Design Icons', 'Trust Wallet Assets', 'Cryptocurrency Icons (Erik Thiart)', 'DefiLlama Icons', 'Nunchuk Android',
+      'Dashboard Icons (Homarr Labs)', 'Tangkapan layar dari pemilik proyek',
     ].map(jumlah);
-    expect(angka).toEqual([111, 23, 1, 1, 9, 28, 1, 6, 2, 3, 1]);
-    expect(angka.reduce((a, b) => a + b, 0)).toBe(186);
+    expect(angka).toEqual([114, 23, 1, 1, 7, 35, 1, 6, 2, 3, 1, 2, 14]);
+    expect(angka.reduce((a, b) => a + b, 0)).toBe(210);
   });
 
   it('baris meta tiap kartu: jumlah logo + pembuat (literal independen)', () => {
     render(<AttributionPanel />);
     const meta: Array<[string, string]> = [
-      ['Simple Icons', '111 logo (semua yang tidak tercantum di sumber lain) · oleh Komunitas Simple Icons'],
+      ['Simple Icons', '114 logo (semua yang tidak tercantum di sumber lain) · oleh Komunitas Simple Icons'],
       ['Web3 Icons', '23 logo · oleh 0xa3k5'],
       ['Remix Icon', '1 logo · oleh Remix Design'],
       ['SVG Logos', '1 logo · oleh Gil Barbara'],
-      ['Arcticons', '9 logo · oleh Donnnno dan tim Arcticons'],
-      ['idn-finlogos 2.5.0', '28 logo · oleh Hafidz Noor Fauzi (kurasi koleksi)'],
+      ['Arcticons', '7 logo · oleh Donnnno dan tim Arcticons'],
+      ['idn-finlogos 2.5.0', '35 logo · oleh Hafidz Noor Fauzi (kurasi koleksi)'],
       ['Material Design Icons', '1 logo · oleh Pictogrammers dan kontributor'],
       ['Trust Wallet Assets', '6 logo · oleh Trust Wallet dan kontributor'],
       ['Cryptocurrency Icons (Erik Thiart)', '2 logo · oleh Erik Thiart'],
       ['DefiLlama Icons', '3 logo · oleh DefiLlama'],
       ['Nunchuk Android', '1 logo · oleh Nunchuk'],
+      ['Dashboard Icons (Homarr Labs)', '2 logo · oleh Homarr Labs dan kontributor'],
+      ['Tangkapan layar dari pemilik proyek', '14 logo · oleh Pemilik proyek (logo milik tiap merek)'],
     ];
     for (const [nama, teks] of meta) expect(within(kartu(nama)).getByText(teks), nama).toBeInTheDocument();
   });
@@ -156,6 +169,8 @@ describe('AttributionPanel — logo brand', () => {
       ['Material Design Icons', 'Apache 2.0', 'attr-badge--free'], ['Trust Wallet Assets', 'MIT', 'attr-badge--free'],
       ['Cryptocurrency Icons (Erik Thiart)', 'MIT', 'attr-badge--free'], ['DefiLlama Icons', 'Tanpa lisensi tertulis', 'attr-badge--noncommercial'],
       ['Nunchuk Android', 'GPL 3.0', 'attr-badge--share'],
+      ['Dashboard Icons (Homarr Labs)', 'Apache 2.0', 'attr-badge--free'],
+      ['Tangkapan layar dari pemilik proyek', 'Tanpa lisensi tertulis', 'attr-badge--noncommercial'],
     ];
     for (const [nama, lisensi, kelas] of varian) {
       const lencana = within(kartu(nama)).getByText(lisensi, { selector: 'span' });
@@ -188,6 +203,8 @@ describe('AttributionPanel — tautan keluar dan sifat statis', () => {
     'Cryptocurrency Icons (Erik Thiart)': ['https://github.com/ErikThiart/cryptocurrency-icons', 'https://github.com/ErikThiart/cryptocurrency-icons/blob/master/LICENSE'],
     'DefiLlama Icons': ['https://github.com/DefiLlama/icons', 'https://github.com/DefiLlama/icons'],
     'Nunchuk Android': ['https://github.com/nunchuk-io/nunchuk-android', 'https://www.gnu.org/licenses/gpl-3.0.html'],
+    'Dashboard Icons (Homarr Labs)': ['https://github.com/homarr-labs/dashboard-icons', 'https://www.apache.org/licenses/LICENSE-2.0'],
+    'Tangkapan layar dari pemilik proyek': ['https://zonalogo.com/id', 'https://zonalogo.com/id'],
   };
 
   it.each(Object.entries(HREF))('%s: dua tautan (situs sumber + teks lisensi) dengan alamat yang benar', (nama, [sumber, lisensi]) => {
@@ -197,10 +214,10 @@ describe('AttributionPanel — tautan keluar dan sifat statis', () => {
     expect(k.getByRole('link', { name: `Teks lisensi ${nama}` })).toHaveAttribute('href', lisensi);
   });
 
-  it('semua tautan: tab baru + rel noopener noreferrer, total 22', () => {
+  it('semua tautan: tab baru + rel noopener noreferrer, total 26', () => {
     render(<AttributionPanel />);
     const tautan = screen.getAllByRole('link');
-    expect(tautan).toHaveLength(22);
+    expect(tautan).toHaveLength(26);
     for (const a of tautan) {
       expect(a, a.getAttribute('href') ?? '').toHaveAttribute('target', '_blank');
       const rel = (a.getAttribute('rel') ?? '').split(/\s+/);

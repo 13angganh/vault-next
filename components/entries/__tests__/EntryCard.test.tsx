@@ -25,6 +25,9 @@
  * *--copied karena nama aksesibel tombol tidak berubah), wadah kartu ([data-id], gaya --brand).
  *
  * Riwayat:
+ *  - v2.2.0: kartu Bank tidak pernah menampilkan VaultEntry.bankAccountNo (field "No. Rekening" terpisah sejak v1.10.2)
+ *    sehingga entri bank yang hanya berisi nomor rekening tampak kosong selain Catatan. Empat test bank baru
+ *    direproduksi dulu sebagai GAGAL sebelum EntryCard.tsx diperbaiki.
  *  - v2.0.0 (Tahap 4C): file dibuat. Dua test REGRESI (bagian "keyboard pada tombol salin cepat")
  *    direproduksi dulu sebagai GAGAL sebelum EntryCard.tsx diperbaiki: keydown Enter/Spasi pada
  *    tombol salin cepat (anak kepala role=button) ikut menjalankan handler kepala → kartu
@@ -465,9 +468,45 @@ describe('EntryCard — isi badan per kategori', () => {
     expect(fieldValue(b.container, 'Password Wi-Fi')).toBe('sandi-dari-pass');
   });
 
-  it('bank: label "Username / No. Rekening", Password, URL, Catatan', () => {
-    const { container } = renderCard(mk({ cat: 'bank', url: 'https://b.example', note: 'n' }), { expandedIds: ['e1'] });
+  it('bank (v2.2.0): No. Rekening (bankAccountNo) tampil PERTAMA, lalu Username, Password, URL, Catatan', () => {
+    const { container } = renderCard(
+      mk({ cat: 'bank', bankAccountNo: '1234567890', user: 'budi.s', pass: 'bp', url: 'https://b.example', note: 'n' }),
+      { expandedIds: ['e1'] },
+    );
+    expect(fieldLabels(container)).toEqual(['No. Rekening', 'Username', 'Password', 'URL', 'Catatan']);
+    expect(fieldValue(container, 'No. Rekening')).toBe('1234567890');
+    expect(fieldValue(container, 'Username')).toBe('budi.s');
+  });
+
+  it('bank (v2.2.0): entri lama TANPA bankAccountNo tetap berlabel \"Username / No. Rekening\" (data lama ada di field user)', () => {
+    const { container } = renderCard(mk({ cat: 'bank', user: '1234567', pass: 'bp', url: 'https://b.example', note: 'n' }), { expandedIds: ['e1'] });
     expect(fieldLabels(container)).toEqual(['Username / No. Rekening', 'Password', 'URL', 'Catatan']);
+    expect(fieldValue(container, 'Username / No. Rekening')).toBe('1234567');
+  });
+
+  it('bank (v2.2.0): entri hanya berisi nomor rekening + catatan (tanpa username/password) → dua field, nomor di atas catatan', () => {
+    const { container } = renderCard(
+      mk({ cat: 'bank', bankAccountNo: '1234567890', user: '', pass: '', url: '', note: 'Bank Mandiri' }),
+      { expandedIds: ['e1'] },
+    );
+    expect(fieldLabels(container)).toEqual(['No. Rekening', 'Catatan']);
+    expect(fieldValue(container, 'No. Rekening')).toBe('1234567890');
+    expect(fieldValue(container, 'Catatan')).toBe('Bank Mandiri');
+  });
+
+  it('bank (v2.2.0): nomor rekening tidak disamarkan (siap salin); tombol salin memakai nilai asli dengan label \"No. Rekening\"', async () => {
+    const { container, onCopy } = renderCard(
+      mk({ cat: 'bank', bankAccountNo: '1234567890', user: '', pass: '', note: 'n' }),
+      { expandedIds: ['e1'] },
+    );
+    expect(container.textContent).toContain('1234567890');
+    expect(screen.queryByRole('button', { name: 'Tampilkan' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Salin No. Rekening' }));
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith('1234567890');
+    await act(async () => { await Promise.resolve(); });
+    expect(onCopy).toHaveBeenCalledTimes(1);
+    expect(onCopy).toHaveBeenCalledWith('1234567890', 'No. Rekening');
   });
 
   it('email: dengan emailAddr → Alamat Email + Username terpisah; tanpa emailAddr → user menjadi Alamat Email dan tak ada Username', () => {
@@ -508,12 +547,13 @@ describe('EntryCard — isi badan per kategori', () => {
     expect(fieldValue(container, 'Catatan')).toBe('cn');
   });
 
-  it('bank: tiap field memuat nilainya sendiri', () => {
+  it('bank: tiap field memuat nilainya sendiri (nomor rekening dan username tidak tertukar)', () => {
     const { container } = renderCard(
-      mk({ cat: 'bank', user: '1234567', pass: 'bpass', url: 'https://b.example', note: 'bn' }),
+      mk({ cat: 'bank', bankAccountNo: '9876543210', user: 'budi-s', pass: 'bpass', url: 'https://b.example', note: 'bn' }),
       { expandedIds: ['e1'], pwVisible: { e1: true } },
     );
-    expect(fieldValue(container, 'Username / No. Rekening')).toBe('1234567');
+    expect(fieldValue(container, 'No. Rekening')).toBe('9876543210');
+    expect(fieldValue(container, 'Username')).toBe('budi-s');
     expect(fieldValue(container, 'Password')).toBe('bpass');
     expect(fieldValue(container, 'URL')).toBe('https://b.example');
     expect(fieldValue(container, 'Catatan')).toBe('bn');

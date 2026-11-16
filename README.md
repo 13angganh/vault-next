@@ -3,12 +3,20 @@
 **PWA pengelola kata sandi offline** berbasis Next.js (App Router), TypeScript strict, Zustand, dan enkripsi AES-256-GCM.
 Nama lama: Vault Next (repo GitHub tetap `vault-next`).
 
-> **Versi saat ini:** v2.1.0 (PIN tetap 6 digit, +31 logo, Next.js 16.4.6)  
+> **Versi saat ini:** v2.2.0 (No. Rekening di kartu Bank, +24 logo)  
 > **Repo:** https://github.com/13angganh/vault-next  
 > **Deploy:** Vercel (auto-deploy dari GitHub push)  
 > **Riwayat perubahan:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
+
+## Apa yang baru di v2.2.0
+
+- **Kartu Bank menampilkan No. Rekening** di baris pertama (siap salin, tanpa membuka Edit). Sebelumnya field itu tersimpan tetapi
+  tidak pernah ditampilkan kartu.
+- **+24 logo brand** (total 210): Kimi AI, Qwen AI, Dola AI, Adobe Express, Prime Video, Vision+, JMO, Realme, Infinix, Huawei,
+  Totolink, Tenda, Mercusys, Bale by BTN, TeraBox, BYOND by BSI, Krom Bank, Blu by BCA, OCTO by CIMB Niaga, Ajaib, Pluang, FLOQ,
+  Triv, Unich Wallet. Mobile Legends dan Clash of Clans kini memakai logo asli.
 
 ## Apa yang baru di v2.1.0
 
@@ -94,7 +102,7 @@ components/
 lib/
   constants.ts       → APP_NAME, APP_VERSION ← SUMBER VERSI (lihat Versioning)
   design-tokens.ts   → Sumber tunggal token non-tema; styles/tokens.css DI-GENERATE (`npm run tokens`)
-  brand-icons.ts     → Pustaka 186 logo brand (data path SVG) + header sumber/lisensi
+  brand-icons.ts     → Pustaka 210 logo brand (data path SVG) + header sumber/lisensi
   attribution.ts     → Sumber/lisensi per logo untuk layar Atribusi (statis, dikunci test)
   navMode.ts         → Gaya navigasi (bottom/sidebar)    pinLength.ts → Panjang PIN (4/6)
   recoveryPhrase.ts  → Generator 5 kata acak            wordlist.ts  → 2048 kata Inggris
@@ -168,7 +176,7 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 | Auto-lock | Timer kunci otomatis (pilihan durasi di Pengaturan) |
 | Lock per-entri | Entri dikunci individual dengan PIN |
 | Kategori | Pemilih kategori lewat sheet vertikal; kategori kustom (ikon + warna) |
-| Logo brand | 186 logo asli dengan pencarian; atribusi di Pengaturan > Tentang |
+| Logo brand | 210 logo asli dengan pencarian; atribusi di Pengaturan > Tentang |
 | Navigasi | Bar bawah atau sidebar (satu saja), dipilih di Pengaturan |
 | Recycle Bin | Hapus → pulihkan sebelum benar-benar dihapus |
 | Backup / Restore | Export `.vault` (juga PDF/ZIP), import `.vault` atau `.json` |
@@ -205,21 +213,23 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 ## Atribusi dan lisensi
 
 - **Aplikasi:** "Seluruh hak dilindungi." (tidak ada file LICENSE open source di repo).
-- **Logo brand (186):** milik pemegang merek masing-masing. Pustaka logo bersumber dari:
+- **Logo brand (210):** milik pemegang merek masing-masing. Pustaka logo bersumber dari:
 
 | Sumber | Lisensi | Logo |
 |---|---|---|
-| Simple Icons | CC0 1.0 | 111 |
+| Simple Icons | CC0 1.0 | 114 |
 | SVG Logos (MetaMask) | CC0 1.0 | 1 |
 | Web3 Icons | MIT | 23 |
 | Remix Icon (Grok) | Apache 2.0 | 1 |
-| Arcticons | CC BY-SA 4.0 | 9 |
-| idn-finlogos 2.5.0 | **CC BY-NC 4.0 (hanya nonkomersial)** | 28 |
+| Arcticons | CC BY-SA 4.0 | 7 |
+| idn-finlogos 2.5.0 | **CC BY-NC 4.0 (hanya nonkomersial)** | 35 |
 | Material Design Icons (ikon Airdrop) | Apache 2.0 | 1 |
 | Trust Wallet Assets | MIT (repo); logo milik tiap proyek | 6 |
 | Cryptocurrency Icons (Erik Thiart) | MIT (repo); logo milik tiap proyek | 2 |
 | DefiLlama Icons | **tanpa lisensi tertulis** (logo milik tiap proyek) | 3 |
 | Nunchuk Android | GPL 3.0 (logo milik Nunchuk) | 1 |
+| Dashboard Icons (Homarr Labs; Tenda, Mercusys) | Apache 2.0 (repo); logo milik tiap merek | 2 |
+| Tangkapan layar dari pemilik proyek | **tanpa lisensi tertulis** (logo milik tiap merek) | 14 |
 
   Peta per-slug dan tautan ada di layar **Pengaturan > Tentang > Atribusi & lisensi** (`lib/attribution.ts`),
   dikunci `lib/__tests__/attribution.test.ts`: menambah logo `mono`/`line`/`color` tanpa mendaftarkan sumbernya
@@ -234,11 +244,11 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 **Yang diedit MANUAL saat rilis versi baru (2 tempat):**
 
 ```
-lib/constants.ts  → export const APP_VERSION = '2.1.0';   ← edit ini DULUAN
-package.json      → "version": "2.1.0",                    ← lalu samakan manual
+lib/constants.ts  → export const APP_VERSION = '2.2.0';   ← edit ini DULUAN
+package.json      → "version": "2.2.0",                    ← lalu samakan manual
 ```
 
-**Disinkronkan OTOMATIS, JANGAN edit manual:** `public/sw.js` → `const CACHE_VER = 'v2.1.0';`
+**Disinkronkan OTOMATIS, JANGAN edit manual:** `public/sw.js` → `const CACHE_VER = 'v2.2.0';`
 (ditulis ulang dari `APP_VERSION` oleh `npm run sw-version`, juga otomatis lewat `prebuild`).
 `lib/__tests__/swVersion.test.ts` menjaga keduanya tetap sama.
 

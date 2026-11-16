@@ -1,5 +1,5 @@
 /**
- * lib/attribution.ts — Aurum Vault v2.0.0 (Tahap 5)
+ * lib/attribution.ts — Aurum Vault v2.0.0 (Tahap 5), diperbarui v2.2.0
  *
  * Data STATIS untuk layar "Atribusi & lisensi" (Pengaturan > Tentang): dari pustaka mana tiap
  * logo brand berasal dan di bawah lisensi apa. Tidak ada kunci penyimpanan, tidak ada jaringan.
@@ -26,7 +26,8 @@ export type AttributionTone = 'free' | 'share' | 'noncommercial';
 
 export interface AttributionSource {
   id: 'simple-icons' | 'web3icons' | 'remix-icon' | 'svg-logos' | 'arcticons' | 'idn-finlogos'
-    | 'material-design-icons' | 'trustwallet-assets' | 'cryptocurrency-icons' | 'defillama-icons' | 'nunchuk-android';
+    | 'material-design-icons' | 'trustwallet-assets' | 'cryptocurrency-icons' | 'defillama-icons' | 'nunchuk-android'
+    | 'dashboard-icons' | 'user-provided';
   name: string;
   creator: string;
   /** Nama lisensi untuk ditampilkan. */
@@ -83,7 +84,7 @@ export const ATTRIBUTION_SOURCES: readonly AttributionSource[] = [
     licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
     sourceUrl: 'https://github.com/Arcticons-Team/Arcticons',
     note: 'Atribusi wajib. Logo ini beserta perubahannya dibagikan dengan lisensi yang sama (CC BY-SA 4.0).',
-    slugs: ['mexc', 'bingx', 'bluewallet', 'wetv', 'maxim', 'traveloka', 'mycelium', 'mobilelegends', 'clashofclans'],
+    slugs: ['mexc', 'bingx', 'bluewallet', 'wetv', 'maxim', 'traveloka', 'mycelium'],
   },
   {
     id: 'idn-finlogos', name: 'idn-finlogos 2.5.0', creator: 'Hafidz Noor Fauzi (kurasi koleksi)',
@@ -95,6 +96,7 @@ export const ATTRIBUTION_SOURCES: readonly AttributionSource[] = [
       'dana', 'ovo', 'gopay', 'shopeepay', 'linkaja', 'brimo', 'mandiri', 'wondr', 'mybca', 'jconnect',
       'seabank', 'jenius', 'jago', 'akulaku', 'vidio', 'tokopedia', 'lazada', 'telkomsel', 'myim3',
       'myxl', 'axis', 'tri', 'byu', 'smartfren', 'indihome', 'mobilejkn', 'plnmobile', 'adira',
+      'primevideo', 'visionplus', 'jmo', 'blu', 'byond', 'krom', 'octo',
     ],
   },
   {
@@ -136,6 +138,25 @@ export const ATTRIBUTION_SOURCES: readonly AttributionSource[] = [
     sourceUrl: 'https://github.com/nunchuk-io/nunchuk-android',
     note: 'Logo Nunchuk diambil dari vektor resmi di repo GPL 3.0 miliknya; merek tetap milik Nunchuk. Berkas ini beserta perubahannya mengikuti lisensi yang sama.',
     slugs: ['nunchuk'],
+  },
+  {
+    id: 'dashboard-icons', name: 'Dashboard Icons (Homarr Labs)', creator: 'Homarr Labs dan kontributor',
+    license: 'Apache 2.0', tone: 'free',
+    licenseUrl: 'https://www.apache.org/licenses/LICENSE-2.0',
+    sourceUrl: 'https://github.com/homarr-labs/dashboard-icons',
+    note: 'Lisensi Apache 2.0 berlaku untuk repo; logo (wordmark Tenda dan Mercusys) tetap milik tiap merek.',
+    slugs: ['tenda', 'mercusys'],
+  },
+  {
+    id: 'user-provided', name: 'Tangkapan layar dari pemilik proyek', creator: 'Pemilik proyek (logo milik tiap merek)',
+    license: 'Tanpa lisensi tertulis', tone: 'noncommercial',
+    licenseUrl: 'https://zonalogo.com/id',
+    sourceUrl: 'https://zonalogo.com/id',
+    note: 'Logo diambil dari tangkapan layar Google Play, pencarian gambar, dan situs koleksi logo (mis. Zona Logo); tidak ada lisensi tertulis dan logo milik tiap merek. Pakai hanya untuk keperluan pribadi nonkomersial; penggunaan komersial memerlukan izin pemegang merek. Sebagian dilacak menjadi vektor, sebagian ditanam sebagai WebP.',
+    slugs: [
+      'triv', 'unich', 'dola', 'adobeexpress', 'terabox', 'ajaib', 'pluang', 'bale', 'floq', 'realme',
+      'infinix', 'totolink', 'mobilelegends', 'clashofclans',
+    ],
   },
 ];
 

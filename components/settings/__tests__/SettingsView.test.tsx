@@ -393,14 +393,14 @@ describe('SettingsView — Tentang: Atribusi & lisensi (Tahap 5, D3)', () => {
     expect(tentang.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('mengetuk membuka sheet berisi versi, lisensi aplikasi, dan sebelas sumber logo; tombol Tutup menutupnya', () => {
+  it('mengetuk membuka sheet berisi versi, lisensi aplikasi, dan tiga belas sumber logo; tombol Tutup menutupnya', () => {
     renderSettings();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.click(barisNav('Atribusi & lisensi'));
     const dialog = screen.getByRole('dialog', { name: 'Atribusi & lisensi' });
     expect(within(dialog).getByText(`Versi ${APP_VERSION}`)).toBeInTheDocument();
     expect(within(dialog).getByText('Seluruh hak dilindungi.')).toBeInTheDocument();
-    expect(within(dialog).getAllByRole('heading', { level: 5 })).toHaveLength(11);
+    expect(within(dialog).getAllByRole('heading', { level: 5 })).toHaveLength(13);
     fireEvent.click(within(dialog).getByRole('button', { name: /^Tutup/ }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     // halaman Pengaturan tetap utuh setelah sheet ditutup

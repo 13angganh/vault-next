@@ -5,6 +5,41 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.2.0 — No. Rekening tampil di kartu Bank, +24 logo brand (2026-11-16)
+
+**MINOR (perbaikan + fitur).** Data, backup, kripto, dan format `.vault` tidak berubah: kartu hanya MEMBACA field
+`bankAccountNo` yang sudah tersimpan sejak v1.10.2.
+
+### Diperbaiki
+- **Kartu Bank tidak pernah menampilkan "No. Rekening".** Form Bank menyimpan nomor rekening di field terpisah
+  (`bankAccountNo`, v1.10.2), tetapi kartu hanya membaca `user` ("Username / No. Rekening"), sehingga entri yang hanya berisi
+  nomor rekening tampak kosong selain Catatan. Kini **No. Rekening tampil PERTAMA** di badan kartu (monospasi, tidak disamarkan,
+  tombol salin sendiri) lalu Username, Password, URL, Catatan. Bila ada nomor rekening terpisah, `user` berlabel "Username";
+  entri lama tanpa `bankAccountNo` tetap berlabel "Username / No. Rekening" (nomor lama ada di `user`).
+  Empat test baru direproduksi dulu sebagai GAGAL pada kode lama; dua mutasi (nomor rekening dihapus, label tidak bersyarat) terdeteksi.
+
+### Ditambah
+- **24 logo brand** (186 → 210): Kimi AI, Qwen AI, Dola AI, Adobe Express, Prime Video, Vision+, JMO (BPJS Ketenagakerjaan),
+  Realme, Infinix, Huawei, Totolink, Tenda, Mercusys, Bale by BTN, TeraBox, BYOND by BSI, Krom Bank, Blu by BCA, OCTO by CIMB Niaga,
+  Ajaib, Pluang, FLOQ, **Triv** dan **Unich Wallet** (keduanya sebelumnya belum punya logo resmi).
+- **Mobile Legends dan Clash of Clans** diganti dari gambar garis Arcticons ke logo asli (dari tangkapan layar pemilik proyek).
+- Sumber: Simple Icons (+3), idn-finlogos (+7), Dashboard Icons / Homarr Labs (Apache 2.0, +2, sumber baru), dan
+  "Tangkapan layar dari pemilik proyek" (14, sumber baru, nonkomersial). Arcticons 9 → 7. Layar Atribusi & lisensi kini 13 kartu.
+- Logo dari tangkapan layar dilacak menjadi vektor SVG datar (potrace) bila warnanya datar; yang bergradien/ilustrasi (Dola AI,
+  Adobe Express, Mobile Legends, Clash of Clans) ditanam sebagai WebP 112 px.
+- `lib/__tests__/brandIcons.test.ts` (baru, 9 test): 24 brand baru + invarian keamanan seluruh pustaka (tanpa `<script>`/`<style>`/
+  kelas/atribut peristiwa/rujukan jaringan; id berawalan slug dan unik; setiap `url(#id)` menunjuk id yang ada). 9 mutasi terdeteksi.
+
+### Catatan
+- JMO memakai logo BPJS Ketenagakerjaan (logo ikon aplikasi JMO tidak tersedia). Totolink memakai ikon aplikasinya (Google Play).
+- Triv, Unich, dan logo lain dari tangkapan layar berasal dari gambar beresolusi rendah; tepi Triv sedikit tidak sempurna.
+
+### Temuan yang BELUM diubah (di luar permintaan)
+- `bankAccountNo` belum ikut pencarian (kolom "Cari di brankas") dan belum ikut ekspor PDF; `DetailView` tidak punya kasus Bank
+  (tidak terjangkau, USULAN U9).
+
+---
+
 ## v2.1.0 — PIN tetap 6 digit, layar PIN tanpa scroll, +31 logo, Next.js 16.4.6 (2026-11-13)
 
 **MINOR (multi-perbaikan + fitur).** Data, backup, kripto, dan format `.vault` tidak berubah.

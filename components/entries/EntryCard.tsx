@@ -250,7 +250,10 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
 
       case 'bank':
         return <>
-          <Field label="Username / No. Rekening" value={entry.user} copiedLabel={copiedLabel} onCopyField={copy} />
+          {/* v2.2.0: No. Rekening (bankAccountNo) tampil PERTAMA & tidak disamarkan — siap salin tanpa membuka Edit.
+              Entri lama (nomor di field user, bankAccountNo kosong) tetap berlabel "Username / No. Rekening". */}
+          <Field label="No. Rekening"            value={entry.bankAccountNo} mono copiedLabel={copiedLabel} onCopyField={copy} />
+          <Field label={entry.bankAccountNo ? 'Username' : 'Username / No. Rekening'} value={entry.user} copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="Password"                value={entry.pass} sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="URL"                     value={entry.url} copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="Catatan"                 value={entry.note} copiedLabel={copiedLabel} onCopyField={copy} />

@@ -76,8 +76,11 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
   // v2.1.0: pembaruan Next.js 16.3.2 → 16.4.6 diminta pemilik proyek — SATU-SATUNYA perubahan dependensi sejak v1.11.0.
   // Kontrak "tanpa dependensi baru" tetap dijaga: package.json harus identik dengan v1.11.0 setelah pembaruan itu dibatalkan.
   // package-lock.json berubah karena pembaruan itu → dikunci ulang ke baseline v2.1.0 di bawah (perubahan berikutnya wajib disengaja).
-  it('package-lock.json identik byte-per-byte dengan baseline v2.1.0 (Next.js 16.4.6)', () => {
-    expect(fileSha('package-lock.json')).toBe('55893dacc1888528be2d9acf4447e6f7a3b8297c9c3b13657c97cb5cc21b8857');
+  // v2.2.0: satu-satunya perubahan lock = dua field "version" akar (2.1.0 → 2.2.0, ikut APP_VERSION). Dependensi tidak berubah:
+  // setelah dua field itu dinetralkan, hash HARUS sama dengan baseline v2.1.0.
+  it('package-lock.json identik byte-per-byte dengan baseline v2.1.0 (Next.js 16.4.6) selain dua field version akar (v2.2.0)', () => {
+    const netral = (s: string) => { let n = 0; return s.replace(/"version": "2\.2\.0"/g, (m) => (n++ < 2 ? '"version": "2.1.0"' : m)); };
+    expect(fileSha('package-lock.json', netral)).toBe('55893dacc1888528be2d9acf4447e6f7a3b8297c9c3b13657c97cb5cc21b8857');
   });
 
   it('package-lock.json konsisten dengan package.json untuk Next.js dan eslint-config-next', () => {

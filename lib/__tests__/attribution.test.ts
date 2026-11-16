@@ -15,6 +15,9 @@
  * yang sengaja memaksa test ini diperbarui. v2.1.0: +31 logo (186 total) → Web3 Icons 23, Arcticons 9,
  * idn-finlogos 28, dan lima sumber baru (Material Design Icons 1, Trust Wallet Assets 6,
  * Cryptocurrency Icons 2, DefiLlama Icons 3, Nunchuk Android 1).
+ * v2.2.0: +24 logo (210 total). Arcticons 9 → 7 (Mobile Legends dan Clash of Clans diganti logo asli dari tangkapan layar
+ * pemilik proyek), idn-finlogos 28 → 35, Simple Icons 111 → 114, dan dua sumber baru: Dashboard Icons (2) dan
+ * "Tangkapan layar dari pemilik proyek" (14).
  */
 import { describe, it, expect } from 'vitest';
 import { ALL_BRAND_ICONS } from '../brand-icons';
@@ -60,16 +63,17 @@ describe('attribution — partisi logo ke sumber', () => {
 
   it('hasil verifikasi Tahap 5: jumlah logo per sumber terdaftar', () => {
     const n = (id: AttributionSource['id']) => logosOfSource(byId(id)).length;
-    expect([n('web3icons'), n('remix-icon'), n('svg-logos'), n('arcticons'), n('idn-finlogos')]).toEqual([23, 1, 1, 9, 28]);
+    expect([n('web3icons'), n('remix-icon'), n('svg-logos'), n('arcticons'), n('idn-finlogos')]).toEqual([23, 1, 1, 7, 35]);
     expect([
       n('material-design-icons'), n('trustwallet-assets'), n('cryptocurrency-icons'), n('defillama-icons'), n('nunchuk-android'),
     ]).toEqual([1, 6, 2, 3, 1]);
+    expect([n('dashboard-icons'), n('user-provided')]).toEqual([2, 14]);
   });
 
   it('v2.1.0: tiap logo baru terpetakan ke sumber yang benar (literal independen)', () => {
     const peta: Array<[AttributionSource['id'], string[]]> = [
       ['web3icons', ['chainlink', 'near', 'uniswap', 'litecoin', 'avalanche', 'sui', 'xaut', 'tao', 'aave', 'render', 'fet', 'ton', 'op', 'bybit']],
-      ['arcticons', ['mycelium', 'mobilelegends', 'clashofclans']],
+      ['arcticons', ['mycelium']],
       ['idn-finlogos', ['adira']],
       ['material-design-icons', ['airdrop']],
       ['trustwallet-assets', ['hyperliquid', 'aster', 'pump', 'ondo', 'virtual', 'jupiter']],
@@ -78,8 +82,24 @@ describe('attribution — partisi logo ke sumber', () => {
       ['nunchuk-android', ['nunchuk']],
     ];
     for (const [id, slugs] of peta) for (const slug of slugs) expect(attributionSourceOf(slug)?.id, slug).toBe(id);
-    expect(peta.flatMap(([, x]) => x)).toHaveLength(31);
-    expect(ALL_BRAND_ICONS).toHaveLength(186);
+    // v2.2.0: Mobile Legends dan Clash of Clans pindah dari Arcticons ke logo asli (29 = 31 - 2)
+    expect(peta.flatMap(([, x]) => x)).toHaveLength(29);
+  });
+
+  it('v2.2.0: 24 logo baru terpetakan ke sumber yang benar; total pustaka 210 (literal independen)', () => {
+    const peta: Array<[AttributionSource['id'], string[]]> = [
+      ['simple-icons', ['kimi', 'qwen', 'huawei']],
+      ['idn-finlogos', ['primevideo', 'visionplus', 'jmo', 'blu', 'byond', 'krom', 'octo']],
+      ['dashboard-icons', ['tenda', 'mercusys']],
+      ['user-provided', ['triv', 'unich', 'dola', 'adobeexpress', 'terabox', 'ajaib', 'pluang', 'bale', 'floq', 'realme', 'infinix', 'totolink']],
+    ];
+    for (const [id, slugs] of peta) for (const slug of slugs) expect(attributionSourceOf(slug)?.id, slug).toBe(id);
+    expect(peta.flatMap(([, x]) => x)).toHaveLength(24);
+    // dua logo pengganti (bukan brand baru): kini logo asli, bukan gambar garis Arcticons
+    expect(attributionSourceOf('mobilelegends')?.id).toBe('user-provided');
+    expect(attributionSourceOf('clashofclans')?.id).toBe('user-provided');
+    expect(ALL_BRAND_ICONS).toHaveLength(210);
+    expect(new Set(ALL_BRAND_ICONS.map((b) => b.slug)).size).toBe(210);
   });
 
   it('temuan Tahap 5 tidak kembali ke peta lama: Grok = Remix Icon, MetaMask = SVG Logos', () => {
@@ -110,7 +130,7 @@ describe('attribution — lisensi, nada, dan URL konsisten', () => {
     'CC0 1.0':      { tone: 'free',          url: /^https:\/\/creativecommons\.org\/publicdomain\/zero\/1\.0\/$/ },
     'MIT':          { tone: 'free',          url: /^https:\/\/github\.com\/(0xa3k5\/web3icons\/blob\/main\/LICENCE|trustwallet\/assets\/blob\/master\/LICENSE|ErikThiart\/cryptocurrency-icons\/blob\/master\/LICENSE)$/ },
     'GPL 3.0':      { tone: 'share',         url: /^https:\/\/www\.gnu\.org\/licenses\/gpl-3\.0\.html$/ },
-    'Tanpa lisensi tertulis': { tone: 'noncommercial', url: /^https:\/\/github\.com\/DefiLlama\/icons$/ },
+    'Tanpa lisensi tertulis': { tone: 'noncommercial', url: /^https:\/\/(github\.com\/DefiLlama\/icons|zonalogo\.com\/id)$/ },
     'Apache 2.0':   { tone: 'free',          url: /^https:\/\/www\.apache\.org\/licenses\/LICENSE-2\.0$/ },
     'CC BY-SA 4.0': { tone: 'share',         url: /^https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0\/$/ },
     'CC BY-NC 4.0': { tone: 'noncommercial', url: /^https:\/\/creativecommons\.org\/licenses\/by-nc\/4\.0\/$/ },
@@ -129,6 +149,7 @@ describe('attribution — lisensi, nada, dan URL konsisten', () => {
       ['svg-logos', 'CC0 1.0'], ['arcticons', 'CC BY-SA 4.0'], ['idn-finlogos', 'CC BY-NC 4.0'],
       ['material-design-icons', 'Apache 2.0'], ['trustwallet-assets', 'MIT'], ['cryptocurrency-icons', 'MIT'],
       ['defillama-icons', 'Tanpa lisensi tertulis'], ['nunchuk-android', 'GPL 3.0'],
+      ['dashboard-icons', 'Apache 2.0'], ['user-provided', 'Tanpa lisensi tertulis'],
     ]);
   });
 
@@ -143,9 +164,9 @@ describe('attribution — lisensi, nada, dan URL konsisten', () => {
     }
   });
 
-  it('sumber nonkomersial = idn-finlogos + DefiLlama Icons (catatan menyebut batasan); berbagi-serupa = Arcticons + Nunchuk', () => {
+  it('sumber nonkomersial = idn-finlogos + DefiLlama Icons + tangkapan layar pemilik proyek (catatan menyebut batasan); berbagi-serupa = Arcticons + Nunchuk', () => {
     const nc = ATTRIBUTION_SOURCES.filter((s) => s.tone === 'noncommercial');
-    expect(nc.map((s) => s.id)).toEqual(['idn-finlogos', 'defillama-icons']);
+    expect(nc.map((s) => s.id)).toEqual(['idn-finlogos', 'defillama-icons', 'user-provided']);
     for (const s of nc) expect(s.note, s.id).toContain('nonkomersial');
     const sa = ATTRIBUTION_SOURCES.filter((s) => s.tone === 'share');
     expect(sa.map((s) => s.id)).toEqual(['arcticons', 'nunchuk-android']);
