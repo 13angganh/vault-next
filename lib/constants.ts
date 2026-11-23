@@ -32,10 +32,15 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * (186 → 210; Mobile Legends dan Clash of Clans diganti logo asli). Kartu hanya MEMBACA field yang sudah tersimpan sejak
  * v1.10.2: data, kripto, kunci penyimpanan, dan format backup tidak berubah.
  *
+ * 2.3.0 = MINOR: perbaikan "data tersimpan tetapi tak terlihat" (field kustom, 2FA email, alamat per jaringan crypto, No.
+ * Rekening kini tampil di kartu, dapat dicari, dan ikut ekspor PDF), ekspor PDF tidak lagi gagal total untuk catatan
+ * multibaris/emoji/aksara non-Latin, clipboard dibersihkan otomatis untuk data rahasia, tombol Pasang aplikasi, alias &
+ * saran logo, dan impor CSV. Skema VaultEntry, kripto, kunci penyimpanan, dan format backup TIDAK berubah.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.2.0';
+export const APP_VERSION = '2.3.0';
 
 /** Auto-lock default timeout (menit) */
 export const AUTO_LOCK_DEFAULT_MIN = 5;

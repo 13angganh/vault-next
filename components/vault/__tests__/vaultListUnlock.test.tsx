@@ -34,7 +34,9 @@ import * as svc from '@/lib/vaultService';
 import type { CustomCategory, VaultEntry, VaultMeta } from '@/lib/types';
 
 vi.mock('@/lib/vaultService', () => ({ saveVault: vi.fn(), verifyPinAndGetMaster: vi.fn() }));
-vi.mock('@/components/entries/EntryForm', () => ({
+// v2.3.0: VaultListView kini juga mengimpor getFieldsForCat dari modul ini (pencarian) — pertahankan ekspor asli, ganti hanya komponennya.
+vi.mock('@/components/entries/EntryForm', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/entries/EntryForm')>()),
   EntryForm: (p: { entry?: VaultEntry; onClose: () => void; onSaved: (e: VaultEntry) => void }) => (
     <div role="form" aria-label={p.entry ? `Form edit ${p.entry.name}` : 'Form tambah'}>
       <button onClick={() => p.onSaved(p.entry ?? ({ id: 'baru', cat: 'lainnya', name: 'Baru', ts: 1 } as VaultEntry))}>Simpan stub</button>

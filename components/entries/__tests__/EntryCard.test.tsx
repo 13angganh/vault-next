@@ -41,6 +41,7 @@ import { EntryIcon } from '../EntryIcon';
 import { useAppStore } from '@/lib/store/appStore';
 import * as svc from '@/lib/vaultService';
 import { ALL_BRAND_ICONS } from '@/lib/brand-icons';
+import { cancelClipboardClear, CLIPBOARD_CLEAR_MS } from '@/lib/clipboard';
 import type { CustomCategory, VaultEntry, VaultMeta } from '@/lib/types';
 
 vi.mock('@/lib/vaultService', () => ({ saveVault: vi.fn() }));
@@ -108,6 +109,156 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 afterAll(() => { Reflect.deleteProperty(navigator, 'clipboard'); });
+
+/* ───────── v2.3.0: field yang sebelumnya hanya tampil di form Edit ───────── */
+describe('EntryCard — field kustom, 2FA email, dan jaringan crypto tampil di badan kartu (v2.3.0)', () => {
+  const kustom: CustomCategory = {
+    id: 'c1', label: 'Kustom', emoji: 'Briefcase', iconKey: 'Briefcase',
+    fields: [
+      { key: 'user', label: 'ID Member' },
+      { key: 'pass', label: 'Sandi Utama', type: 'password' },
+      { key: 'nohp', label: 'Nomor HP' },
+      { key: 'pin', label: 'PIN Khusus', type: 'password' },
+      { key: 'kodes', label: 'Kode Voucher', type: 'multi', multiCount: 3 },
+      { key: 'note', label: 'Catatan', type: 'textarea' },
+    ],
+  };
+
+  it('kategori kustom: field kustom tampil sebelum Catatan; label bawaan mengikuti definisi kategori', () => {
+    const { container } = renderCard(
+      mk({ cat: 'c1', user: 'm-77', pass: 'p', note: 'cat', customFields: { nohp: '0812345', pin: '4321', kodes: 'AAA\nBBB' } }),
+      { customCats: [kustom], expandedIds: ['e1'] },
+    );
+    expect(fieldLabels(container)).toEqual(['ID Member', 'Sandi Utama', 'Nomor HP', 'PIN Khusus', 'Kode Voucher', 'Catatan']);
+    expect(fieldValue(container, 'Nomor HP')).toBe('0812345');
+    expect(fieldValue(container, 'ID Member')).toBe('m-77');
+  });
+
+  it('field kustom bertipe password disamarkan dan ikut tombol mata kartu; tipe lain tidak disamarkan', () => {
+    const { container } = renderCard(
+      mk({ cat: 'c1', user: '', pass: '', note: '', customFields: { nohp: '0812345', pin: '4321' } }),
+      { customCats: [kustom], expandedIds: ['e1'], pwVisible: {} },
+    );
+    expect(fieldValue(container, 'PIN Khusus')).toBe('••••••••');
+    expect(fieldValue(container, 'Nomor HP')).toBe('0812345');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Tampilkan' })[0]);
+    expect(fieldValue(container, 'PIN Khusus')).toBe('4321');
+  });
+
+  it('kode multibaris memakai tata letak multibaris (class --multi) dan bermonospasi', () => {
+    const { container } = renderCard(mk({ cat: 'c1', user: '', pass: '', note: '', customFields: { kodes: 'AAA\nBBB' } }), { customCats: [kustom], expandedIds: ['e1'] });
+    const nilai = Array.from(container.querySelectorAll('.entry-field')).find((n) => n.querySelector('.entry-field__label')?.textContent === 'Kode Voucher')?.querySelector('.entry-field__value');
+    expect(nilai?.textContent).toBe('AAA\nBBB');
+    expect(nilai?.classList.contains('entry-field__value--multi')).toBe(true);
+    expect(nilai?.classList.contains('mono')).toBe(true);
+  });
+
+  it('kategori BAWAAN dengan override pengguna: field kustom dari override tampil; label bawaan kartu tidak berubah', () => {
+    const { container } = renderCard(
+      mk({ cat: 'sosmed', note: 'n', customFields: { handle: '@budi' } }),
+      { expandedIds: ['e1'], defaultCatFieldOverrides: { sosmed: [{ key: 'user', label: 'Nama Akun' }, { key: 'handle', label: 'Handle Lain' }] } },
+    );
+    expect(fieldLabels(container)).toEqual(['Username', 'Password', 'Handle Lain', 'Catatan']);
+    expect(fieldValue(container, 'Handle Lain')).toBe('@budi');
+  });
+
+  it('nilai customFields tanpa definisi aktif (mis. field sudah dihapus dari kategori) tidak tampil', () => {
+    const { container } = renderCard(mk({ cat: 'c1', user: 'u', pass: '', note: '', customFields: { hantu: 'x' } }), { customCats: [kustom], expandedIds: ['e1'] });
+    expect(fieldLabels(container)).toEqual(['ID Member']);
+  });
+
+  it('email dengan 2FA aktif: ringkasan (tanpa tombol salin), telepon, email pemulihan, dan kode cadangan tersamarkan', () => {
+    const { container } = renderCard(
+      mk({ cat: 'email', emailAddr: 'a@b.c', user: '', note: '', twoFAEnabled: true, twoFAAuthenticatorApp: true, twoFAPhone: '0899', twoFARecoveryEmail: 'p@q.r', twoFABackupCodes: ['111', '222'] }),
+      { expandedIds: ['e1'], pwVisible: {} },
+    );
+    expect(fieldLabels(container)).toEqual(['Alamat Email', 'Password', 'Verifikasi 2 Langkah', 'Nomor Telepon Pemulihan', 'Email Pemulihan', 'Kode Cadangan']);
+    expect(fieldValue(container, 'Verifikasi 2 Langkah')).toBe('Aktif · Authenticator App');
+    expect(screen.queryByRole('button', { name: 'Salin Verifikasi 2 Langkah' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Salin Nomor Telepon Pemulihan' })).toBeInTheDocument();
+    expect(fieldValue(container, 'Kode Cadangan')).toBe('••••••••');
+  });
+
+  it('email dengan 2FA mati: tidak ada baris 2FA', () => {
+    const { container } = renderCard(mk({ cat: 'email', emailAddr: 'a@b.c', user: '', note: '', twoFAEnabled: false, twoFAPhone: '0899' }), { expandedIds: ['e1'] });
+    expect(fieldLabels(container)).toEqual(['Alamat Email', 'Password']);
+  });
+
+  it('crypto: tiap alamat per jaringan tampil sebagai baris sendiri dan bisa disalin sendiri', async () => {
+    const { container, onCopy } = renderCard(
+      mk({ cat: 'crypto', user: '', pass: '', note: '', walletNetworks: [{ id: 'n1', network: 'Ethereum', addresses: ['0xAAA'] }, { id: 'n2', network: 'Solana', addresses: ['S1', 'S2'] }] }),
+      { expandedIds: ['e1'] },
+    );
+    expect(fieldLabels(container)).toEqual(['Ethereum', 'Solana 1', 'Solana 2']);
+    fireEvent.click(screen.getByRole('button', { name: 'Salin Solana 2' }));
+    expect(writeText).toHaveBeenCalledWith('S2');
+    await act(async () => { await Promise.resolve(); });
+    expect(onCopy).toHaveBeenCalledWith('S2', 'Solana 2');
+  });
+});
+
+/* ───────── v2.3.0: clipboard dibersihkan otomatis hanya untuk data rahasia ───────── */
+describe('EntryCard — pembersihan clipboard otomatis (v2.3.0)', () => {
+  afterEach(() => { cancelClipboardClear(); });
+  const clicks = async (name: string | RegExp) => { await act(async () => { fireEvent.click(screen.getByRole('button', { name })); }); };
+  const lewat = async (ms: number) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
+
+  it('menyalin Password dari badan kartu: dikosongkan setelah 30 detik', async () => {
+    vi.useFakeTimers();
+    renderCard(mk({ pass: 'Rahasia-123' }), { expandedIds: ['e1'] });
+    await clicks('Salin Password');
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledWith('Rahasia-123');
+    await lewat(CLIPBOARD_CLEAR_MS);
+    expect(writeText).toHaveBeenCalledTimes(2);
+    expect(writeText).toHaveBeenLastCalledWith('');
+  });
+
+  it('salin cepat Password pada kepala kartu tertutup: dikosongkan; salin cepat Username: TIDAK', async () => {
+    vi.useFakeTimers();
+    renderCard(mk({ user: 'budi', pass: 'Rahasia-123' }));
+    await clicks('Salin username');
+    await lewat(CLIPBOARD_CLEAR_MS * 2);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    await clicks('Salin password');
+    await lewat(CLIPBOARD_CLEAR_MS);
+    expect(writeText).toHaveBeenLastCalledWith('');
+    expect(writeText).toHaveBeenCalledTimes(3);
+  });
+
+  it('menyalin No. Rekening (bukan rahasia): clipboard dibiarkan', async () => {
+    vi.useFakeTimers();
+    renderCard(mk({ cat: 'bank', bankAccountNo: '1234567890', user: '', pass: '', note: 'n' }), { expandedIds: ['e1'] });
+    await clicks('Salin No. Rekening');
+    await lewat(CLIPBOARD_CLEAR_MS * 3);
+    expect(writeText).toHaveBeenCalledTimes(1);
+  });
+
+  it('menyalin Seed Phrase: dikosongkan setelah 30 detik', async () => {
+    vi.useFakeTimers();
+    renderCard(mk({ cat: 'crypto', user: '', pass: '', note: '', seedPhrase: ['satu', 'dua', 'tiga'] }), { expandedIds: ['e1'], seedVisible: { e1: true } });
+    await clicks('Salin seed phrase');
+    await lewat(CLIPBOARD_CLEAR_MS);
+    expect(writeText).toHaveBeenLastCalledWith('');
+  });
+
+  it('kode cadangan 2FA dan nomor kartu dikosongkan; telepon pemulihan tidak', async () => {
+    vi.useFakeTimers();
+    const { unmount } = renderCard(mk({ cat: 'email', emailAddr: 'a@b.c', user: '', pass: '', note: '', twoFAEnabled: true, twoFAPhone: '0899', twoFABackupCodes: ['111', '222'] }), { expandedIds: ['e1'] });
+    await clicks('Salin Nomor Telepon Pemulihan');
+    await lewat(CLIPBOARD_CLEAR_MS * 2);
+    expect(writeText).toHaveBeenCalledTimes(1);
+    await clicks('Salin Kode Cadangan');
+    expect(writeText).toHaveBeenLastCalledWith('111\n222');
+    await lewat(CLIPBOARD_CLEAR_MS);
+    expect(writeText).toHaveBeenLastCalledWith('');
+    unmount();
+    renderCard(mk({ id: 'e2', cat: 'kartu', cardNo: '4111111111111111', user: '', pass: '', note: '' }), { expandedIds: ['e2'] });
+    await clicks('Salin Nomor Kartu');
+    await lewat(CLIPBOARD_CLEAR_MS);
+    expect(writeText).toHaveBeenLastCalledWith('');
+  });
+});
 
 /* ───────────────────────── kepala kartu ───────────────────────── */
 describe('EntryCard — kepala kartu (tertutup)', () => {

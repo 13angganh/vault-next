@@ -5,6 +5,52 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.3.0 — Data tak lagi "hilang" di luar form, clipboard otomatis dibersihkan, impor CSV (2026-11-19)
+
+**MINOR (perbaikan + fitur).** Skema `VaultEntry`, kripto, kunci penyimpanan, dan format backup/`.vault` TIDAK berubah; tanpa
+dependensi baru. Hasil audit penuh bagian kartu, pencarian, ekspor PDF, clipboard, dan PWA.
+
+### Diperbaiki
+- **Field yang hanya tampil di form Edit** — sejak v1.10.0 form menyimpan field berikut, tetapi kartu, pencarian, dan ekspor PDF
+  tidak pernah membacanya: **field kustom** (Edit Kategori), **Verifikasi 2 Langkah email** (telepon/email pemulihan, kunci
+  keamanan, perangkat Perintah Google, kode cadangan), **alamat per jaringan crypto** (`walletNetworks`), dan **No. Rekening**.
+  Kini semuanya tampil di badan kartu (sebelum Catatan; yang rahasia disamarkan dan ikut tombol mata), dapat dicari (rahasia
+  TIDAK pernah dicari), dan ikut ekspor PDF. Sumber tunggal: `lib/entryFields.ts`. Kategori kustom memakai label field dari
+  definisinya; kategori bawaan tetap berlabel seperti sebelumnya.
+- **Ekspor PDF gagal TOTAL** bila satu entri saja memuat baris baru, tab, emoji, atau aksara non-Latin (font standar pdf-lib hanya
+  WinAnsi) — mis. catatan multibaris. Teks kini dibersihkan (baris baru → spasi, karakter di luar WinAnsi → `?`).
+- **Catatan terpotong diam-diam di 200 karakter** pada PDF → kini tercetak utuh.
+- Cap air PDF bertuliskan "VAULT NEXT" → "AURUM VAULT".
+- Pencarian kini memakai `trim()` pada kueri.
+
+### Ditambah
+- **Clipboard dibersihkan otomatis** (`lib/clipboard.ts`): password, PIN, nomor kartu, CVV, seed phrase, kode cadangan setelah 30 detik
+  (frasa pemulihan 60 detik). Nomor rekening, username, URL, dll. tidak. Best-effort sesuai batas browser (butuh dokumen fokus;
+  diulang saat tab kembali terlihat); bila izin baca sudah ada dan isi clipboard berubah, tidak dihapus. Tanpa kunci penyimpanan
+  baru dan tanpa teks tambahan di UI.
+- **Tombol "Pasang aplikasi"** di Pengaturan → Tentang (`beforeinstallprompt` ditangkap di tingkat modul); Safari iOS mendapat
+  petunjuk Bagikan → Tambah ke Layar Utama; disembunyikan bila sudah terpasang/tidak didukung.
+- **Alias brand & saran logo**: pencarian logo mengenali nama lain (Twitter→X, Jamsostek→JMO, BSI→BYOND, Tokped→Tokopedia, dst.);
+  mengetik nama entri memunculkan hingga 3 chip saran logo (tidak pernah dipilih otomatis).
+- **Impor dari CSV** (Pengaturan → Data & cadangan): Chrome/Edge/Brave, Firefox, Bitwarden, 1Password, LastPass, dan CSV umum.
+  Duplikat dilewati; kartu/identitas dilewati; kunci TOTP tidak diimpor dan dilaporkan; pilih kategori tujuan; rollback bila gagal.
+
+### Pengujian
+- 1249 test (60 berkas). 41 mutasi baru (kartu, pencarian, PDF, clipboard, alias/saran, pemasangan, impor CSV) semuanya terdeteksi.
+- Tiga test lama disesuaikan karena alasan yang dijelaskan di komentarnya: mock `EntryForm` di `vaultListUnlock` (kini ekspor asli
+  dipertahankan), nama entri di satu test crypto (chip saran logo bentrok dengan teks "Solana"), dan hash `package-lock.json`
+  (hanya dua field `version` akar yang boleh berubah).
+
+### Sengaja tidak dikerjakan
+- **Riwayat password per entri**: perlu menambah field di `lib/types.ts` (skema beku) dan menyentuh jalur simpan inti — butuh
+  keputusan terpisah.
+- **Tangkapan layar di `manifest.json`** (D11): butuh gambar dari aplikasi yang sudah terdeploy.
+- **TOTP** dan **cek kebocoran online**: tidak direkomendasikan (memecah pemisahan faktor kedua / bertentangan dengan prinsip offline).
+- `DetailView` tetap tidak terjangkau (USULAN U9). Alur pembaruan service worker diaudit dan sudah aman (menunda reload saat
+  mengetik, ada tombol eksplisit) — tidak diubah.
+
+---
+
 ## v2.2.0 — No. Rekening tampil di kartu Bank, +24 logo brand (2026-11-16)
 
 **MINOR (perbaikan + fitur).** Data, backup, kripto, dan format `.vault` tidak berubah: kartu hanya MEMBACA field
@@ -35,8 +81,8 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 - Triv, Unich, dan logo lain dari tangkapan layar berasal dari gambar beresolusi rendah; tepi Triv sedikit tidak sempurna.
 
 ### Temuan yang BELUM diubah (di luar permintaan)
-- `bankAccountNo` belum ikut pencarian (kolom "Cari di brankas") dan belum ikut ekspor PDF; `DetailView` tidak punya kasus Bank
-  (tidak terjangkau, USULAN U9).
+- `bankAccountNo` belum ikut pencarian (kolom "Cari di brankas") dan belum ikut ekspor PDF (diperbaiki di v2.3.0); `DetailView` tidak
+  punya kasus Bank (tidak terjangkau, USULAN U9).
 
 ---
 

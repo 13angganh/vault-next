@@ -9,7 +9,8 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { cancelClipboardClear } from '@/lib/clipboard';
 import { SetupFlow } from '../SetupFlow';
 import { WORDLIST } from '@/lib/wordlist';
 
@@ -185,6 +186,27 @@ describe('SetupFlow — langkah 3: Recovery Phrase 5 kata otomatis', () => {
     fireEvent.click(screen.getByRole('button', { name: /Salin/ }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(frasa));
     await waitFor(() => expect(screen.getByRole('button', { name: /Tersalin/ })).toBeInTheDocument());
+  });
+
+  it('v2.3.0: frasa pemulihan yang disalin dikosongkan dari clipboard setelah 60 detik (bukan 30)', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<SetupFlow onComplete={async () => {}} />);
+    keRecovery();
+    const frasa = kata().join(' ');
+    vi.useFakeTimers();
+    try {
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Salin/ })); });
+      expect(writeText).toHaveBeenCalledWith(frasa);
+      await act(async () => { await vi.advanceTimersByTimeAsync(59_000); });
+      expect(writeText).toHaveBeenCalledTimes(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+      expect(writeText).toHaveBeenCalledTimes(2);
+      expect(writeText).toHaveBeenLastCalledWith('');
+    } finally {
+      vi.useRealTimers();
+      cancelClipboardClear();
+    }
   });
 });
 

@@ -12,6 +12,7 @@ import { useAppStore }        from '@/lib/store/appStore';
 import { exportBackup, importBackup, saveVault } from '@/lib/vaultService';
 import { lsSet, LS_BACKUP }  from '@/lib/storage';
 import { exportVaultPdf }    from '@/lib/exportPdf';
+import { getFieldsForCat }   from '@/components/entries/EntryForm';
 import { APP_VERSION }       from '@/lib/constants';
 import { Button, ErrorState, ConfirmDialog }  from '@/components/ui/primitives';
 import { useFocusTrap }       from '@/lib/hooks/useFocusTrap';
@@ -96,7 +97,11 @@ export function BackupModal({ onClose }: BackupModalProps) {
     if (!store.masterPw || !store.vaultMeta) return;
     setExportingPdf(true); setExportPdfDone(false);
     try {
-      await exportVaultPdf({ vault: store.vault, customCats: store.customCats, appVersion: APP_VERSION });
+      await exportVaultPdf({
+        vault: store.vault, customCats: store.customCats, appVersion: APP_VERSION,
+        // v2.3.0: field kustom/2FA/jaringan ikut tercetak dengan label yang sama seperti di form
+        fieldDefsFor: (cat) => getFieldsForCat(cat, store.customCats, store.defaultCatFieldOverrides),
+      });
       setExportPdfDone(true);
       lsSet(LS_BACKUP, String(Date.now()));
       setTimeout(() => setExportPdfDone(false), 3000);

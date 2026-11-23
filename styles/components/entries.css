@@ -1115,6 +1115,12 @@
   border: 1px solid var(--border);
 }
 
+/* v2.3.0: nilai multibaris (kode cadangan, field kustom multi/textarea) — jaga baris baru, jangan dipatah per karakter */
+.entry-field__value--multi {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 /* ── Field copy button pulse on success ─────────────────────────────── */
 
 .entry-field__btn--copied {

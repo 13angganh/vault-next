@@ -12,13 +12,16 @@
  *  - 5 ConfirmDialog per kartu diganti 1 dialog yang hanya dibuat saat dibutuhkan.
  *  - Badan kartu baru dibuat saat pertama kali dibuka.
  */
-import { useState, useEffect, memo } from 'react';
+import { useState, useEffect, useMemo, memo } from 'react';
 import { Pencil, Lock, Unlock, Star, RotateCcw, Trash2, Copy, Eye, EyeOff, Check, ChevronDown, User, Key } from 'lucide-react';
 import { useAppStore }      from '@/lib/store/appStore';
 import { saveVault }         from '@/lib/vaultService';
 import { EntryIcon }         from '@/components/entries/EntryIcon';
 import { getBrandIconBySlug } from '@/lib/brand-icons';
 import { ConfirmDialog }     from '@/components/ui/primitives';
+import { getFieldsForCat }   from '@/components/entries/EntryForm';
+import { extraEntryRows }    from '@/lib/entryFields';
+import { copyToClipboard }   from '@/lib/clipboard';
 import type { VaultEntry }   from '@/lib/types';
 
 interface EntryCardProps {
@@ -37,12 +40,17 @@ interface FieldProps {
   isVisible?:       boolean;
   onToggleVisible?: () => void;
   mono?:            boolean;
+  /** v2.3.0: nilai berisi beberapa baris (kode cadangan, field kustom multi/textarea) */
+  multiline?:       boolean;
+  /** v2.3.0: ringkasan murni yang tak berguna disalin (mis. "Aktif · Video Selfie") */
+  noCopy?:          boolean;
   copiedLabel:      string | null;
-  onCopyField:      (value: string, label: string) => void;
+  /** v2.3.0: argumen ke-3 = data rahasia → clipboard dibersihkan otomatis (lib/clipboard) */
+  onCopyField:      (value: string, label: string, sensitive?: boolean) => void;
 }
 
 function Field({
-  label, value, sensitive = false, isVisible, onToggleVisible, mono = false,
+  label, value, sensitive = false, isVisible, onToggleVisible, mono = false, multiline = false, noCopy = false,
   copiedLabel, onCopyField,
 }: FieldProps) {
   if (!value) return null;
@@ -51,7 +59,7 @@ function Field({
     <div className="entry-field">
       <span className="entry-field__label">{label}</span>
       <div className="entry-field__row">
-        <span className={`entry-field__value ${mono ? 'mono' : ''}`}>{display}</span>
+        <span className={`entry-field__value${mono ? ' mono' : ''}${multiline && !(sensitive && !isVisible) ? ' entry-field__value--multi' : ''}`}>{display}</span>
         <div className="entry-field__actions">
           {sensitive && (
             <button
@@ -63,14 +71,14 @@ function Field({
               {isVisible ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
           )}
-          <button
+          {!noCopy && <button
             className={`entry-field__btn${copiedLabel === label ? ' entry-field__btn--copied' : ''}`}
-            onClick={() => onCopyField(value, label)}
+            onClick={() => onCopyField(value, label, sensitive)}
             aria-label={`Salin ${label}`}
             title={`Salin ${label}`}
           >
             {copiedLabel === label ? <Check size={14} /> : <Copy size={14} />}
-          </button>
+          </button>}
         </div>
       </div>
     </div>
@@ -82,7 +90,7 @@ interface SeedFieldProps {
   seedPhrase?:     string[];
   seedShow:        boolean;
   onToggleVisible: () => void;
-  onCopyField:     (value: string, label: string) => void;
+  onCopyField:     (value: string, label: string, sensitive?: boolean) => void;
 }
 
 function SeedField({ seedPhrase, seedShow, onToggleVisible, onCopyField }: SeedFieldProps) {
@@ -113,7 +121,7 @@ function SeedField({ seedPhrase, seedShow, onToggleVisible, onCopyField }: SeedF
         {seedShow && (
           <button
             className="entry-field__btn"
-            onClick={() => onCopyField(words.join(' '), 'Seed Phrase')}
+            onClick={() => onCopyField(words.join(' '), 'Seed Phrase', true)}
             aria-label="Salin seed phrase"
           >
             <Copy size={14} />
@@ -135,6 +143,9 @@ const persist = async (vault: VaultEntry[], bin: VaultEntry[], lockedIds: string
 
 export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onRequestUnlock }: EntryCardProps) {
   const customCats = useAppStore((s) => s.customCats);
+  const catOverrides = useAppStore((s) => s.defaultCatFieldOverrides);
+  // v2.3.0: definisi field kategori (sama dengan yang dipakai form) — dipakai field kustom, 2FA email, dan jaringan crypto.
+  const fieldDefs = useMemo(() => getFieldsForCat(entry.cat, customCats, catOverrides), [entry.cat, customCats, catOverrides]);
   const isLocked   = useAppStore((s) => s.lockedIds.includes(entry.id));
   const isExpanded = useAppStore((s) => s.expandedIds.includes(entry.id));
   const pwShow     = useAppStore((s) => !!s.pwVisible[entry.id]);
@@ -200,9 +211,9 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
     catch { useAppStore.getState().setLockedIds(prev); }
   };
 
-  const copy = (text: string | undefined, label: string) => {
+  const copy = (text: string | undefined, label: string, sensitive = false) => {
     if (!text) return;
-    navigator.clipboard.writeText(text).then(() => {
+    copyToClipboard(text, { sensitive }).then(() => {
       onCopy?.(text, label);
       setCopiedLabel(label);
       setTimeout(() => setCopiedLabel(null), 1500);
@@ -210,7 +221,7 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
   };
   const handleQuickCopy = (text: string | undefined, field: 'user' | 'pass') => {
     if (!text || isLocked) return;
-    navigator.clipboard.writeText(text).then(() => {
+    copyToClipboard(text, { sensitive: field === 'pass' }).then(() => {
       setQuickCopied(field);
       onCopy?.(text, field === 'user' ? 'Username' : 'Password');
       setTimeout(() => setQuickCopied(null), 1500);
@@ -218,6 +229,17 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
   };
 
   const renderFields = () => {
+    // v2.3.0: field yang sebelumnya hanya tampil di form Edit (field kustom, 2FA email, jaringan crypto) — disisipkan
+    // sebelum Catatan di setiap tata letak. Label bawaan mengikuti definisi kategori HANYA untuk kategori kustom;
+    // kategori bawaan tetap memakai label kartu seperti sebelumnya.
+    const isCustomCat = customCats.some((c) => c.id === entry.cat);
+    const dl = (key: string, fallback: string) => (isCustomCat ? fieldDefs.find((d) => d.key === key)?.label : undefined) ?? fallback;
+    const extraFields = extraEntryRows(entry, fieldDefs).map((r) => (
+      <Field
+        key={r.id} label={r.label} value={r.value} sensitive={r.sensitive} isVisible={pwShow} onToggleVisible={() => tgPw()}
+        mono={r.mono} multiline={r.multiline} noCopy={!r.copyable} copiedLabel={copiedLabel} onCopyField={copy}
+      />
+    ));
     switch (entry.cat) {
       case 'crypto':
         return <>
@@ -228,6 +250,7 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
           <Field label="Password Wallet"  value={entry.walletPw} sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
           <SeedField seedPhrase={entry.seedPhrase} seedShow={seedShow} onToggleVisible={() => tgSeed()} onCopyField={copy} />
           <Field label="URL"              value={entry.url} copiedLabel={copiedLabel} onCopyField={copy} />
+          {extraFields}
           <Field label="Catatan"          value={entry.note} copiedLabel={copiedLabel} onCopyField={copy} />
         </>;
 
@@ -238,6 +261,7 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
           <Field label="Masa Berlaku" value={entry.cardExpiry} copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="CVV"          value={entry.cardCVV}    sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="PIN"          value={entry.pass}       sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
+          {extraFields}
           <Field label="Catatan"      value={entry.note} copiedLabel={copiedLabel} onCopyField={copy} />
         </>;
 
@@ -245,6 +269,7 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
         return <>
           <Field label="Nama Jaringan (SSID)" value={entry.wifiSSID ?? entry.user} copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="Password Wi-Fi"       value={entry.wifiPass ?? entry.pass} sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
+          {extraFields}
           <Field label="Catatan"              value={entry.note} copiedLabel={copiedLabel} onCopyField={copy} />
         </>;
 
@@ -256,6 +281,7 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
           <Field label={entry.bankAccountNo ? 'Username' : 'Username / No. Rekening'} value={entry.user} copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="Password"                value={entry.pass} sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="URL"                     value={entry.url} copiedLabel={copiedLabel} onCopyField={copy} />
+          {extraFields}
           <Field label="Catatan"                 value={entry.note} copiedLabel={copiedLabel} onCopyField={copy} />
         </>;
 
@@ -265,15 +291,17 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
           <Field label="Username"       value={entry.emailAddr ? entry.user : undefined} copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="Password"       value={entry.pass} sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="URL"            value={entry.url} copiedLabel={copiedLabel} onCopyField={copy} />
+          {extraFields}
           <Field label="Catatan"        value={entry.note} copiedLabel={copiedLabel} onCopyField={copy} />
         </>;
 
       default:
         return <>
-          <Field label="Username" value={entry.user} copiedLabel={copiedLabel} onCopyField={copy} />
-          <Field label="Password" value={entry.pass} sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
-          <Field label="URL"      value={entry.url} copiedLabel={copiedLabel} onCopyField={copy} />
-          <Field label="Catatan"  value={entry.note} copiedLabel={copiedLabel} onCopyField={copy} />
+          <Field label={dl('user', 'Username')} value={entry.user} copiedLabel={copiedLabel} onCopyField={copy} />
+          <Field label={dl('pass', 'Password')} value={entry.pass} sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
+          <Field label={dl('url', 'URL')} value={entry.url} copiedLabel={copiedLabel} onCopyField={copy} />
+          {extraFields}
+          <Field label={dl('note', 'Catatan')} value={entry.note} copiedLabel={copiedLabel} onCopyField={copy} />
         </>;
     }
   };

@@ -1,3 +1,5 @@
+import { BRAND_ALIASES } from './brand-aliases';
+
 /**
  * lib/brand-icons.ts — Aurum Vault
  * Data logo brand asli (path SVG + warna hex resmi) untuk BrandIconPicker.
@@ -404,9 +406,61 @@ export function getBrandIconBySlug(slug: string): CuratedBrandIcon | undefined {
   return ALL_BRAND_ICONS.find((b) => b.slug === slug);
 }
 
-/** Cari brand icon berdasarkan judul/nama (case-insensitive substring), untuk search box picker. */
+/** Normalisasi teks untuk pencocokan: huruf kecil, tanpa aksen ("balé" → "bale"), tanda baca → spasi. */
+export function normalizeBrandText(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/**
+ * Cari brand icon (case-insensitive) untuk search box picker: judul/slug memakai substring (seperti sebelumnya);
+ * v2.3.0: juga alias (BRAND_ALIASES) — alias pendek (< 3 karakter) hanya cocok persis agar tidak acak.
+ */
 export function searchBrandIcons(query: string): CuratedBrandIcon[] {
   const q = query.trim().toLowerCase();
   if (!q) return ALL_BRAND_ICONS;
-  return ALL_BRAND_ICONS.filter((b) => b.title.toLowerCase().includes(q) || b.slug.includes(q));
+  const nq = normalizeBrandText(query);
+  return ALL_BRAND_ICONS.filter((b) => {
+    if (b.title.toLowerCase().includes(q) || b.slug.includes(q)) return true;
+    const aliases = BRAND_ALIASES[b.slug];
+    if (!aliases || !nq) return false;
+    return aliases.some((a) => (nq.length < 3 ? a === nq : a.includes(nq)));
+  });
+}
+
+/** Kata umum yang terlalu generik untuk memicu saran logo dari kecocokan "judul brand memuat nama entri". */
+const GENERIC_NAME_WORDS = new Set([
+  'bank', 'akun', 'account', 'email', 'mail', 'wifi', 'wi fi', 'game', 'app', 'aplikasi', 'dompet', 'wallet', 'crypto',
+  'kartu', 'card', 'login', 'password', 'user', 'pribadi', 'kantor', 'utama', 'lama', 'baru', 'pay', 'mobile', 'cloud',
+  'vpn', 'music', 'video', 'tv', 'money', 'internet', 'router', 'modem', 'token', 'coin', 'exchange', 'finance',
+]);
+
+const padded = (s: string): string => ` ${s} `;
+
+/**
+ * Saran logo dari nama entri (v2.3.0). Mengetik "Bank BRI #2", "Twitter", atau "Akun Google Drive" memunculkan logo yang
+ * cocok tanpa membuka pemilih 210 logo. Skor: nama = istilah brand → 100; nama MEMUAT istilah (kata utuh, ≥ 3 huruf) →
+ * 60 + panjang istilah (yang lebih spesifik menang); istilah brand memuat nama (≥ 4 huruf, bukan kata generik; nama 1–3 huruf hanya cocok persis) →
+ * 40 + panjang nama. Istilah = judul, slug, dan alias. Mengembalikan paling banyak `limit` brand, skor tertinggi dulu.
+ */
+export function suggestBrandIcons(name: string, limit = 3): CuratedBrandIcon[] {
+  const n = normalizeBrandText(name);
+  if (!n) return [];
+  const pn = padded(n);
+  const generic = GENERIC_NAME_WORDS.has(n);
+  const scored: Array<{ b: CuratedBrandIcon; score: number }> = [];
+  for (const b of ALL_BRAND_ICONS) {
+    const terms = [normalizeBrandText(b.title), normalizeBrandText(b.slug), ...(BRAND_ALIASES[b.slug] ?? [])];
+    let best = 0;
+    for (const t of terms) {
+      if (!t) continue;
+      let sc = 0;
+      if (n === t) sc = 100;
+      else if (t.length >= 3 && pn.includes(padded(t))) sc = 60 + t.length;
+      else if (!generic && n.length >= 4 && padded(t).includes(pn)) sc = 40 + n.length;
+      if (sc > best) best = sc;
+    }
+    if (best > 0) scored.push({ b, score: best });
+  }
+  scored.sort((a, c) => c.score - a.score || a.b.title.localeCompare(c.b.title, 'id'));
+  return scored.slice(0, limit).map((x) => x.b);
 }

@@ -10,6 +10,7 @@
 import { useState } from 'react';
 import { Eye, EyeOff, ShieldCheck, KeyRound, ArrowRight, ArrowLeft, CheckCircle2, Copy, Check, RefreshCw } from 'lucide-react';
 import { generateRecoveryPhrase } from '@/lib/recoveryPhrase';
+import { copyToClipboard } from '@/lib/clipboard';
 import { Button } from '@/components/ui/primitives';
 
 interface SetupFlowProps {
@@ -30,7 +31,8 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
   const [copied, setCopied]       = useState(false);
   const goRecovery = () => { if (!recovery) setRecovery(generateRecoveryPhrase()); setStep('recovery'); };
   const regenRecovery = () => { setRecovery(generateRecoveryPhrase()); setSaved(false); setCopied(false); };
-  const copyRecovery = () => { navigator.clipboard?.writeText(recovery).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => {}); };
+  // v2.3.0: frasa pemulihan = kunci ke seluruh brankas → clipboard dibersihkan otomatis setelah 60 detik
+  const copyRecovery = () => { copyToClipboard(recovery, { sensitive: true, ttlMs: 60_000 }).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => {}); };
   const [error, setError]         = useState('');
   const [loading, setLoading]     = useState(false);
 

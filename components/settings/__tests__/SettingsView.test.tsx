@@ -30,12 +30,13 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react';
 import { SettingsView } from '../SettingsView';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { useAppStore } from '@/lib/store/appStore';
 import { useNavMode } from '@/lib/navMode';
 import { APP_NAME, APP_VERSION } from '@/lib/constants';
+import { __resetInstallPromptForTests } from '@/lib/hooks/useInstallPrompt';
 
 function renderSettings(props: { onClose?: () => void } = {}) {
   return render(
@@ -71,7 +72,7 @@ beforeEach(() => {
     biometricEnabled: false, biometricCredId: null, masterPw: 'pw-uji',
   });
 });
-afterEach(() => { setWebAuthn(false); });
+afterEach(() => { setWebAuthn(false); __resetInstallPromptForTests(); });
 
 describe('SettingsView — pengelompokan v2 (menggantikan 3 section collapsible v1.10.3)', () => {
   it('tepat empat kelompok berjudul Tampilan, Keamanan, Data & cadangan, Tentang (urutan itu)', () => {
@@ -424,6 +425,51 @@ describe('SettingsView — Tentang: Atribusi & lisensi (Tahap 5, D3)', () => {
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Atribusi & lisensi' })).getByRole('button', { name: /^Tutup/ }));
     expect(JSON.stringify(Object.entries(localStorage).sort())).toBe(sebelumLocal);
     expect(JSON.stringify(Object.entries(sessionStorage).sort())).toBe(sebelumSession);
+  });
+});
+
+describe('SettingsView — Impor dari CSV (v2.3.0)', () => {
+  it('baris "Impor dari CSV" ada di kelompok Data & cadangan dan membuka panel impor', () => {
+    renderSettings();
+    const baris = within(kelompok('Data & cadangan')).getByRole('button', { name: /^Impor dari CSV/ });
+    expect(screen.queryByRole('dialog', { name: 'Impor dari CSV' })).not.toBeInTheDocument();
+    fireEvent.click(baris);
+    const dlg = screen.getByRole('dialog', { name: 'Impor dari CSV' });
+    expect(within(dlg).getByRole('button', { name: /Pilih berkas CSV/ })).toBeInTheDocument();
+    expect(within(dlg).getByText('Belum ada berkas dipilih')).toBeInTheDocument();
+  });
+});
+
+describe('SettingsView — Pasang aplikasi (v2.3.0)', () => {
+  const UA_ASLI = navigator.userAgent;
+  afterEach(() => { Object.defineProperty(navigator, 'userAgent', { value: UA_ASLI, configurable: true }); });
+
+  it('tidak tampil bila pemasangan tak tersedia (status awal) — tanpa baris cadangan atau teks penjelasan', () => {
+    renderSettings();
+    expect(screen.queryByRole('button', { name: /^Pasang aplikasi/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('Pasang aplikasi')).not.toBeInTheDocument();
+  });
+
+  it('browser menawarkan pemasangan: baris muncul di kelompok Tentang dan mengetuknya memanggil dialog pemasangan bawaan', async () => {
+    renderSettings();
+    const ev = new Event('beforeinstallprompt', { cancelable: true }) as Event & { prompt: ReturnType<typeof vi.fn>; userChoice: Promise<{ outcome: string }> };
+    ev.prompt = vi.fn().mockResolvedValue(undefined);
+    ev.userChoice = Promise.resolve({ outcome: 'accepted' });
+    act(() => { window.dispatchEvent(ev); });
+    const tombol = within(kelompok('Tentang')).getByRole('button', { name: /^Pasang aplikasi/ });
+    await act(async () => { fireEvent.click(tombol); });
+    expect(ev.prompt).toHaveBeenCalledTimes(1);
+    // event sekali pakai → baris hilang lagi
+    expect(screen.queryByRole('button', { name: /^Pasang aplikasi/ })).not.toBeInTheDocument();
+  });
+
+  it('Safari iOS: baris informasi (bukan tombol) berisi petunjuk Bagikan → Tambah ke Layar Utama', () => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/605.1', configurable: true });
+    renderSettings();
+    const grup = kelompok('Tentang');
+    expect(within(grup).getByText('Pasang aplikasi')).toBeInTheDocument();
+    expect(within(grup).getByText('Ketuk Bagikan, lalu Tambah ke Layar Utama')).toBeInTheDocument();
+    expect(within(grup).queryByRole('button', { name: /^Pasang aplikasi/ })).not.toBeInTheDocument();
   });
 });
 

@@ -603,3 +603,41 @@ describe('VaultListView — skeleton saat vault dimuat', () => {
     expect(screen.getByText('Alpha')).toBeInTheDocument();
   });
 });
+
+/* ───────── v2.3.0: pencarian mencakup field yang sebelumnya tidak dicari ───────── */
+describe('VaultListView — pencarian mencakup nomor rekening, jaringan crypto, kontak 2FA, dan field kustom (v2.3.0)', () => {
+  const kat: CustomCategory = {
+    id: 'kk', label: 'Anggota', emoji: 'Briefcase', iconKey: 'Briefcase',
+    fields: [
+      { key: 'nohp', label: 'Nomor HP' },
+      { key: 'pin', label: 'PIN', type: 'password' },
+      { key: 'kodes', label: 'Kode', type: 'multi', multiCount: 2 },
+    ],
+  };
+  const bank   = mk('b', 'Bank Mandiri', { cat: 'bank', bankAccountNo: '1234567890', pass: 'RAHASIA-BANK' });
+  const wallet = mk('w', 'Dompet Utama', { cat: 'crypto', walletNetworks: [{ id: 'n1', network: 'Arbitrum', addresses: ['0xPUBLIK123'] }] });
+  const mail   = mk('m', 'Gmail Utama', { cat: 'email', twoFAEnabled: true, twoFARecoveryEmail: 'pulih@contoh.com', twoFABackupCodes: ['KODE-RAHASIA'] });
+  const klub   = mk('k', 'Klub Voli', { cat: 'kk', customFields: { nohp: '0812-7777', pin: 'PIN-RAHASIA', kodes: 'MULTI-RAHASIA' } });
+  const vault  = [bank, wallet, mail, klub];
+  const nama = ['Bank Mandiri', 'Dompet Utama', 'Gmail Utama', 'Klub Voli'];
+  const cari = (q: string) => { setup({ vault, customCats: [kat], searchQuery: q }); render(<VaultListView />); return domOrder(nama); };
+
+  it.each([
+    ['nomor rekening', '12345678', ['Bank Mandiri']],
+    ['alamat wallet di jaringan', '0xpublik', ['Dompet Utama']],
+    ['nama jaringan crypto', 'arbitrum', ['Dompet Utama']],
+    ['email pemulihan 2FA', 'pulih@', ['Gmail Utama']],
+    ['field kustom biasa', '7777', ['Klub Voli']],
+  ])('menemukan lewat %s', (_judul, q, hasil) => {
+    expect(cari(q)).toEqual(hasil);
+  });
+
+  it.each([
+    ['password', 'rahasia-bank'],
+    ['kode cadangan 2FA', 'kode-rahasia'],
+    ['field kustom bertipe password', 'pin-rahasia'],
+    ['field kustom bertipe multi', 'multi-rahasia'],
+  ])('TIDAK menemukan %s (rahasia tidak pernah dicari)', (_judul, q) => {
+    expect(cari(q)).toEqual([]);
+  });
+});

@@ -1,29 +1,43 @@
 import { PDFDocument, degrees, StandardFonts, rgb } from 'pdf-lib';
 import type { VaultEntry, CustomCategory } from '@/lib/types';
-interface ExportPdfOptions { vault:VaultEntry[]; customCats:CustomCategory[]; appVersion:string; }
+import { extraEntryRows, type FieldDefLike } from '@/lib/entryFields';
+// v2.3.0: fieldDefsFor (opsional) memberi definisi field per kategori (hasil getFieldsForCat) agar field kustom ikut tercetak berlabel benar.
+interface ExportPdfOptions { vault:VaultEntry[]; customCats:CustomCategory[]; appVersion:string; fieldDefsFor?:(cat:string)=>FieldDefLike[]; }
 const PW=595,PH=842,M=50,LH=15,CW=PW-M*2;
 const CAT:Record<string,string>={sosmed:'Sosmed',email:'Email',bank:'Bank',game:'Game',crypto:'Crypto',kartu:'Kartu',wifi:'Wi-Fi',lainnya:'Lainnya',note:'Catatan'};
 function cl(id:string,cc:CustomCategory[]){return cc.find(c=>c.id===id)?.label??CAT[id]??id;}
-function fp(e:VaultEntry):[string,string,boolean][]{
+/**
+ * v2.3.0: diekspor agar bisa diuji. Pasangan [label, nilai, mono] yang dicetak untuk satu entri.
+ * Menambahkan yang sebelumnya TIDAK ikut backup PDF: No. Rekening, Verifikasi 2 Langkah (email), alamat per jaringan
+ * (crypto), dan field kustom. Catatan dicetak UTUH (dulu dipotong diam-diam di 200 karakter).
+ */
+export function entryPdfPairs(e:VaultEntry,defs:FieldDefLike[]=[]):[string,string,boolean][]{
   const p:[string,string,boolean][]=[];
-  if(e.user)p.push(['Username',e.user,false]);if(e.emailAddr)p.push(['Email',e.emailAddr,false]);
+  if(e.user)p.push(['Username',e.user,false]);if(e.bankAccountNo)p.push(['No. Rekening',e.bankAccountNo,true]);
+  if(e.emailAddr)p.push(['Email',e.emailAddr,false]);
   if(e.pass)p.push(['Password',e.pass,true]);if(e.url)p.push(['URL',e.url,false]);
-  if(e.note)p.push(['Catatan',e.note.slice(0,200),false]);if(e.wifiSSID)p.push(['SSID',e.wifiSSID,false]);
+  if(e.note)p.push(['Catatan',e.note,false]);if(e.wifiSSID)p.push(['SSID',e.wifiSSID,false]);
   if(e.wifiPass)p.push(['WiFi Pass',e.wifiPass,true]);if(e.cardNo)p.push(['No. Kartu',e.cardNo,true]);
   if(e.cardHolder)p.push(['Pemegang',e.cardHolder,false]);if(e.cardExpiry)p.push(['Exp.',e.cardExpiry,false]);
   if(e.cardCVV)p.push(['CVV',e.cardCVV,true]);if(e.walletAddr)p.push(['Wallet',e.walletAddr,true]);
   if(e.network)p.push(['Network',e.network,false]);if(e.walletPw)p.push(['Wallet PW',e.walletPw,true]);
   if(e.seedPhrase?.length)p.push(['Seed',e.seedPhrase.join(' '),true]);
+  for(const r of extraEntryRows(e,defs))p.push([r.label,r.value,r.mono||r.sensitive]);
   return p;
 }
-export async function exportVaultPdf({vault,customCats,appVersion}:ExportPdfOptions):Promise<void>{
+export async function exportVaultPdf({vault,customCats,appVersion,fieldDefsFor}:ExportPdfOptions):Promise<void>{
   const doc=await PDFDocument.create();
   const fB=await doc.embedFont(StandardFonts.HelveticaBold);
   const fR=await doc.embedFont(StandardFonts.Helvetica);
   const fM=await doc.embedFont(StandardFonts.Courier);
+  // v2.3.0: font standar pdf-lib hanya mengenal WinAnsi dan MELEMPAR galat untuk baris baru, tab, emoji, atau aksara non-Latin
+  // (mis. catatan multibaris atau nama berhuruf Arab) — satu entri saja cukup menggagalkan SELURUH ekspor. Semua teks
+  // pengguna dibersihkan dulu: pemisah baris/tab → spasi, karakter di luar WinAnsi → "?".
+  const okCode=new Set(fR.getCharacterSet());
+  const safe=(t:string):string=>Array.from(t.replace(/\s*[\r\n]+\s*/g,'  ').replace(/\t/g,' ')).map(ch=>okCode.has(ch.codePointAt(0)??63)?ch:'?').join('');
   const C={gold:rgb(.94,.65,0),dark:rgb(.07,.08,.1),text:rgb(.1,.1,.15),muted:rgb(.45,.45,.55),white:rgb(1,1,1),bg:rgb(.97,.97,.98),line:rgb(.88,.88,.92)};
   let pg=doc.addPage([PW,PH]),y=PH-M;
-  const wm=(p:ReturnType<typeof doc.addPage>)=>p.drawText('VAULT NEXT — DOKUMEN SENSITIF',{x:80,y:PH/2-10,size:22,font:fB,color:rgb(.85,.85,.88),opacity:.1,rotate:degrees(45)});
+  const wm=(p:ReturnType<typeof doc.addPage>)=>p.drawText('AURUM VAULT — DOKUMEN SENSITIF',{x:80,y:PH/2-10,size:22,font:fB,color:rgb(.85,.85,.88),opacity:.1,rotate:degrees(45)});
   const ft=(p:ReturnType<typeof doc.addPage>,n:number,t:number)=>{
     p.drawLine({start:{x:M,y:32},end:{x:PW-M,y:32},thickness:.4,color:C.line});
     p.drawText(`Aurum Vault v${appVersion}  •  Hal ${n}/${t}  •  ${new Date().toLocaleDateString('id-ID')}`,{x:M,y:20,size:7.5,font:fR,color:C.muted});
@@ -70,17 +84,17 @@ export async function exportVaultPdf({vault,customCats,appVersion}:ExportPdfOpti
   for(const [cid,ents] of gr){
     en(30);
     pg.drawRectangle({x:M,y:y-22,width:CW,height:24,color:C.dark});
-    pg.drawText(cl(cid,customCats).toUpperCase(),{x:M+10,y:y-14,size:9,font:fB,color:C.gold});
+    pg.drawText(safe(cl(cid,customCats)).toUpperCase(),{x:M+10,y:y-14,size:9,font:fB,color:C.gold});
     y-=32;
     for(const e of ents){
-      const pairs=fp(e);
+      const pairs=entryPdfPairs(e,fieldDefsFor?fieldDefsFor(e.cat):[]);
       // Hitung total baris SETELAH wrapping (bukan cuma jumlah field) agar
       // page-break (en) tidak salah estimasi saat ada value yang di-wrap
       // jadi beberapa baris.
-      const wrapped=pairs.map(([lb,val,mono])=>[lb,wrapText(val,mono?fM:fR,8.5),mono] as const);
+      const wrapped=pairs.map(([lb,val,mono])=>[safe(lb),wrapText(safe(val),mono?fM:fR,8.5),mono] as const);
       const totalLines=wrapped.reduce((n,[,lines])=>n+lines.length,0);
       en(totalLines*LH+28);
-      pg.drawText(e.name+(e.fav?'  [FAV]':''),{x:M,y,size:11,font:fB,color:C.text});
+      pg.drawText(safe(e.name)+(e.fav?'  [FAV]':''),{x:M,y,size:11,font:fB,color:C.text});
       y-=4;
       pg.drawLine({start:{x:M,y},end:{x:M+CW,y},thickness:.4,color:C.line});
       y-=LH;

@@ -221,6 +221,10 @@
 .ef2-name small{font-size:13px;color:var(--muted2)}
 .ef2-fav{width:44px;height:44px;border-radius:99px;display:grid;place-items:center;flex:none;background:var(--bg-glass);border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:background .15s,color .15s}
 .ef2-fav[aria-pressed=true]{background:var(--gold-gradient);color:var(--on-gold);border-color:transparent}
+.ef2-suggest{display:flex;flex-wrap:wrap;gap:8px;margin-top:-6px}
+.ef2-suggest__chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;max-width:100%;padding:4px 14px 4px 6px;border-radius:99px;border:1px solid var(--gold-border);background:var(--bg-glass);color:var(--text);font:600 14px/1.2 var(--font-sans);cursor:pointer;transition:background .15s}
+.ef2-suggest__chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ef2-suggest__chip:active{background:var(--gold-soft)}
 .ef2-sec{padding:0 4px 8px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .ef2-card{padding:4px 16px 8px;border-radius:24px;border:1px solid var(--border);background:linear-gradient(165deg,var(--card-bg-1),var(--card-bg-3));box-shadow:var(--shadow-card)}
 .ef2-card .form-group{margin:14px 0}

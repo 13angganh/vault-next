@@ -3,12 +3,23 @@
 **PWA pengelola kata sandi offline** berbasis Next.js (App Router), TypeScript strict, Zustand, dan enkripsi AES-256-GCM.
 Nama lama: Vault Next (repo GitHub tetap `vault-next`).
 
-> **Versi saat ini:** v2.2.0 (No. Rekening di kartu Bank, +24 logo)  
+> **Versi saat ini:** v2.3.0 (field kustom/2FA/jaringan tampil di kartu, clipboard otomatis bersih, impor CSV)  
 > **Repo:** https://github.com/13angganh/vault-next  
 > **Deploy:** Vercel (auto-deploy dari GitHub push)  
 > **Riwayat perubahan:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
+
+## Apa yang baru di v2.3.0
+
+- **Field yang dulu hanya tampil di form Edit kini tampil di kartu, bisa dicari, dan ikut ekspor PDF:** field kustom kategori,
+  Verifikasi 2 Langkah email, alamat per jaringan crypto, dan No. Rekening. Data rahasia tidak pernah ikut pencarian.
+- **Ekspor PDF tidak lagi gagal total** untuk catatan multibaris/emoji/aksara non-Latin, dan catatan panjang tercetak utuh.
+- **Clipboard dibersihkan otomatis** setelah menyalin password, PIN, nomor kartu, CVV, seed phrase, dan kode cadangan (30 detik;
+  frasa pemulihan 60 detik).
+- **Pasang aplikasi** dari Pengaturan → Tentang (Android/Chrome/Edge langsung; iOS lewat petunjuk).
+- **Alias & saran logo:** cari logo dengan nama lain (Twitter, Jamsostek, BSI, Tokped, …) dan dapatkan saran logo saat mengetik nama entri.
+- **Impor dari CSV** (Chrome/Edge/Brave, Firefox, Bitwarden, 1Password, LastPass, CSV umum): duplikat dilewati, kunci TOTP tidak diimpor.
 
 ## Apa yang baru di v2.2.0
 
@@ -244,11 +255,11 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 **Yang diedit MANUAL saat rilis versi baru (2 tempat):**
 
 ```
-lib/constants.ts  → export const APP_VERSION = '2.2.0';   ← edit ini DULUAN
-package.json      → "version": "2.2.0",                    ← lalu samakan manual
+lib/constants.ts  → export const APP_VERSION = '2.3.0';   ← edit ini DULUAN
+package.json      → "version": "2.3.0",                    ← lalu samakan manual
 ```
 
-**Disinkronkan OTOMATIS, JANGAN edit manual:** `public/sw.js` → `const CACHE_VER = 'v2.2.0';`
+**Disinkronkan OTOMATIS, JANGAN edit manual:** `public/sw.js` → `const CACHE_VER = 'v2.3.0';`
 (ditulis ulang dari `APP_VERSION` oleh `npm run sw-version`, juga otomatis lewat `prebuild`).
 `lib/__tests__/swVersion.test.ts` menjaga keduanya tetap sama.
 

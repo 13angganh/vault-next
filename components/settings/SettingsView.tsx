@@ -10,7 +10,7 @@
 import { useState, useCallback } from 'react';
 import {
   ArrowLeft, ChevronRight, Cloud, Fingerprint, HeartPulse, LayoutGrid, Moon, Sun, Timer, Save, Bell,
-  ShieldCheck, KeyRound, Navigation, Trash2, Scale,
+  ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet,
 } from 'lucide-react';
 import { lsGet, LS_BIO_CRED_ID } from '@/lib/storage';
 import { AUTOLOCK_OPTIONS_MIN, APP_VERSION, APP_NAME } from '@/lib/constants';
@@ -18,12 +18,14 @@ import { useAppStore }         from '@/lib/store/appStore';
 import { DEFAULT_CATEGORIES }  from '@/lib/types';
 import { useTheme }            from '@/components/providers/ThemeProvider';
 import { useNavMode, type NavMode } from '@/lib/navMode';
+import { useInstallPrompt }   from '@/lib/hooks/useInstallPrompt';
 import { hasPinSetup }         from '@/lib/vaultService';
 import { PINSettingsPanel }    from '@/components/settings/PINSettingsPanel';
 import { CategoryManager }     from '@/components/settings/CategoryManager';
 import { BackupModal }         from '@/components/settings/BackupModal';
 import { HealthCheckPanel }    from '@/components/settings/HealthCheckPanel';
 import { AttributionPanel }    from '@/components/settings/AttributionPanel';
+import { CsvImportPanel }      from '@/components/settings/CsvImportPanel';
 import { BiometricHintModal, clearBioSession } from '@/components/lock/BiometricHintModal';
 import { Toggle, ConfirmDialog } from '@/components/ui/primitives';
 import { OptionSheet }         from '@/components/ui/OptionSheet';
@@ -31,7 +33,7 @@ import { PanelSheet }          from '@/components/ui/PanelSheet';
 
 interface SettingsViewProps { onClose?: () => void }
 type Tone = 'gold' | 'teal' | 'blue' | 'red' | 'violet';
-type Sheet = null | 'theme' | 'nav' | 'lock' | 'backupInt' | 'pin' | 'health' | 'attribution';
+type Sheet = null | 'theme' | 'nav' | 'lock' | 'backupInt' | 'pin' | 'health' | 'attribution' | 'csv';
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -94,6 +96,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
   const { theme, setTheme } = useTheme();
   const navMode    = useNavMode((s) => s.mode);
   const setNavMode = useNavMode((s) => s.setMode);
+  const { state: installState, install } = useInstallPrompt();
 
   const [subView,          setSubView]          = useState<'main' | 'categories'>('main');
   const [sheet,            setSheet]            = useState<Sheet>(null);
@@ -166,9 +169,13 @@ export function SettingsView({ onClose }: SettingsViewProps) {
               toggle={<Toggle checked={autoSaveEnabled} onChange={setAutoSave} label="Toggle simpan otomatis" />} />
             <Row icon={<Bell size={18} />} tone="gold" label="Pengingat backup" value={backupLbl} onClick={() => setSheet('backupInt')} />
             <Row icon={<Cloud size={18} />} tone="blue" label="Cadangan & sinkronisasi" onClick={() => setShowBackup(true)} />
+            <Row icon={<FileSpreadsheet size={18} />} tone="teal" label="Impor dari CSV" onClick={() => setSheet('csv')} />
           </Group>
 
           <Group title="Tentang">
+            {/* v2.3.0: pasang sebagai aplikasi. Chrome/Edge/Android: dialog bawaan; Safari iOS: petunjuk (tak ada API); sudah terpasang/tak didukung: disembunyikan. */}
+            {installState === 'available' && <Row icon={<Download size={18} />} tone="teal" label="Pasang aplikasi" onClick={() => { void install(); }} />}
+            {installState === 'ios' && <Row icon={<Download size={18} />} tone="teal" label="Pasang aplikasi" desc="Ketuk Bagikan, lalu Tambah ke Layar Utama" toggle={<></>} />}
             <Row icon={<Scale size={18} />} tone="violet" label="Atribusi & lisensi" onClick={() => setSheet('attribution')} />
           </Group>
 
@@ -187,6 +194,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
 
       {sheet === 'pin' && <PanelSheet title="PIN" icon={<KeyRound size={18} />} onClose={closeSheet}><PINSettingsPanel /></PanelSheet>}
       {sheet === 'health' && <PanelSheet title="Kesehatan password" icon={<HeartPulse size={18} />} onClose={closeSheet}><HealthCheckPanel /></PanelSheet>}
+      {sheet === 'csv' && <PanelSheet title="Impor dari CSV" icon={<FileSpreadsheet size={18} />} onClose={closeSheet}><CsvImportPanel /></PanelSheet>}
       {sheet === 'attribution' && <PanelSheet title="Atribusi & lisensi" icon={<Scale size={18} />} onClose={closeSheet}><AttributionPanel /></PanelSheet>}
       {showBackup && <BackupModal onClose={closeBackup} />}
       {showBioModal && <BiometricHintModal mode="register" masterPw={masterPw} onClose={() => setShowBioModal(false)} />}

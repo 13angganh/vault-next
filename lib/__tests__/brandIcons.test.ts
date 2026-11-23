@@ -1,5 +1,5 @@
 /**
- * lib/__tests__/brandIcons.test.ts — Aurum Vault v2.2.0
+ * lib/__tests__/brandIcons.test.ts — Aurum Vault v2.2.0 (diperluas v2.3.0: alias brand, pencarian alias, saran logo)
  *
  * MAKSUD. Mengunci pustaka logo brand (lib/brand-icons.ts) pada dua hal yang sebelumnya tidak dijaga test mana pun:
  *  (1) v2.2.0: 24 brand baru (+ Mobile Legends dan Clash of Clans diganti logo asli) ada, sekali saja, di kategori,
@@ -12,7 +12,11 @@
  * (sumber aslinya memakai kelas .st0 dan SEMPAT berpotensi bocor ke seluruh halaman) harus menggagalkan test.
  */
 import { describe, it, expect } from 'vitest';
-import { ALL_BRAND_ICONS, BRAND_ICON_CATEGORIES, type BrandIconCategory, type CuratedBrandIcon } from '../brand-icons';
+import {
+  ALL_BRAND_ICONS, BRAND_ICON_CATEGORIES, searchBrandIcons, suggestBrandIcons, normalizeBrandText,
+  type BrandIconCategory, type CuratedBrandIcon,
+} from '../brand-icons';
+import { BRAND_ALIASES } from '../brand-aliases';
 
 const bySlug = (slug: string): CuratedBrandIcon => {
   const b = ALL_BRAND_ICONS.find((x) => x.slug === slug);
@@ -153,5 +157,102 @@ describe('pustaka logo — invarian keamanan & koretnes markup (SELURUH 210 logo
         expect(ids.has(ref), `${b.slug}: rujukan #${ref} tanpa id`).toBe(true);
       }
     }
+  });
+});
+
+describe('alias brand & pencarian logo (v2.3.0)', () => {
+  const slugs = new Set(ALL_BRAND_ICONS.map((b) => b.slug));
+
+  it('setiap kunci alias adalah slug nyata; alias ternormalisasi, tidak kosong, dan unik di seluruh pustaka', () => {
+    const lihat = new Map<string, string>();
+    for (const [slug, aliases] of Object.entries(BRAND_ALIASES)) {
+      expect(slugs.has(slug), `slug alias "${slug}" tidak ada di pustaka`).toBe(true);
+      expect(aliases.length, slug).toBeGreaterThan(0);
+      for (const a of aliases) {
+        expect(a, `${slug}: "${a}" belum ternormalisasi`).toBe(normalizeBrandText(a));
+        expect(a.length, `${slug}: alias kosong`).toBeGreaterThan(0);
+        expect(lihat.has(a), `alias ganda "${a}": ${lihat.get(a)} & ${slug}`).toBe(false);
+        lihat.set(a, slug);
+      }
+    }
+  });
+
+  it('normalizeBrandText: huruf kecil, aksen dibuang, tanda baca jadi spasi', () => {
+    expect(normalizeBrandText("Livin' by Mandiri")).toBe('livin by mandiri');
+    expect(normalizeBrandText('Balé')).toBe('bale');
+    expect(normalizeBrandText('  Vision+  ')).toBe('vision');
+    expect(normalizeBrandText('by.U')).toBe('by u');
+  });
+
+  it.each([
+    ['jamsostek', ['jmo']],
+    ['jamsos', ['jmo']],
+    ['twitter', ['x']],
+    ['tokped', ['tokopedia']],
+    ['mlbb', ['mobilelegends']],
+    ['bsi', ['byond']],
+  ])('searchBrandIcons("%s") menemukan lewat alias', (q, harus) => {
+    const hasil = searchBrandIcons(q).map((b) => b.slug);
+    for (const slug of harus) expect(hasil, q).toContain(slug);
+  });
+
+  it('alias pendek (< 3 huruf) hanya cocok persis; alias ≥ 3 huruf dihitung sebagai substring', () => {
+    const slugOf = (q: string) => searchBrandIcons(q).map((b) => b.slug);
+    expect(slugOf('ps')).toContain('playstation');          // persis dengan alias "ps"
+    expect(slugOf('sp')).not.toContain('shopeepay');        // "sp" = substring alias "spay" TIDAK dihitung (< 3 huruf)
+    expect(slugOf('spa')).toContain('shopeepay');           // 3 huruf: substring alias "spay" dihitung
+    expect(searchBrandIcons('zzzz')).toEqual([]);
+  });
+
+  it('perilaku lama tetap: substring judul/slug dan kueri kosong = seluruh pustaka', () => {
+    expect(searchBrandIcons('')).toHaveLength(210);
+    expect(searchBrandIcons('  ')).toHaveLength(210);
+    expect(searchBrandIcons('mandiri').map((b) => b.slug)).toContain('mandiri');
+    expect(searchBrandIcons('BCA').map((b) => b.slug)).toEqual(expect.arrayContaining(['mybca', 'blu']));
+  });
+});
+
+describe('suggestBrandIcons — saran logo dari nama entri (v2.3.0)', () => {
+  const slugsOf = (n: string, limit?: number) => suggestBrandIcons(n, limit).map((b) => b.slug);
+
+  it.each([
+    ['Bank Mandiri', ['mandiri']],
+    ['BRI #2', ['brimo']],
+    ['Bank BRI', ['brimo']],
+    ['Twitter', ['x']],
+    ['x', ['x']],
+    ['Akun Google Drive', ['googledrive', 'google']],
+    ['Jamsostek', ['jmo']],
+    ['BSI', ['byond']],
+    ['Tokped', ['tokopedia']],
+    ['Gmail Kantor', ['gmail']],
+    ['WA', ['whatsapp']],
+    ['ML', ['mobilelegends']],
+    ['Balé', ['bale']],
+    ['Shopee Pay', ['shopeepay', 'shopee']],
+    ['Netflix Premium', ['netflix']],
+    ['Mercusys router', ['mercusys']],
+  ])('"%s" → %j (urutan = skor tertinggi dulu)', (nama, harapan) => {
+    expect(slugsOf(nama)).toEqual(harapan);
+  });
+
+  it.each(['Bank', 'Wallet', 'Father', 'Email', 'Akun', '', '   ', '###'])('nama generik/tak dikenal "%s" → tidak ada saran', (nama) => {
+    expect(suggestBrandIcons(nama)).toEqual([]);
+  });
+
+  it('batas jumlah dihormati dan hasil selalu brand nyata tanpa duplikat', () => {
+    const banyak = suggestBrandIcons('Google', 10);
+    expect(new Set(banyak.map((b) => b.slug)).size).toBe(banyak.length);
+    expect(suggestBrandIcons('Google', 1)).toHaveLength(1);
+    expect(suggestBrandIcons('Google', 3).length).toBeLessThanOrEqual(3);
+    expect(suggestBrandIcons('Google', 0)).toEqual([]);
+  });
+
+  it('nama pendek 1–3 huruf hanya cocok persis (tidak menarik brand yang kebetulan memuat hurufnya)', () => {
+    expect(slugsOf('ig')).toEqual(['instagram']);
+    expect(slugsOf('ab')).toEqual([]);
+    expect(slugsOf('xy')).toEqual([]);
+    // "BCA" cocok persis dengan alias myBCA; Blu by BCA (judulnya memuat "bca") TIDAK ikut karena nama ≤ 3 huruf hanya cocok persis
+    expect(slugsOf('BCA')).toEqual(['mybca']);
   });
 });

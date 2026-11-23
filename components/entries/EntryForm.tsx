@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { ArrowLeft, Eye, EyeOff, ChevronDown, Check, Plus, Trash2, Pencil, Star } from 'lucide-react';
 import { OptionSheet } from '@/components/ui/OptionSheet';
-import { getBrandIconBySlug } from '@/lib/brand-icons';
+import { getBrandIconBySlug, suggestBrandIcons } from '@/lib/brand-icons';
 import { Button, Toggle, ConfirmDialog } from '@/components/ui/primitives';
 import { useAppStore }           from '@/lib/store/appStore';
 import { saveVault }              from '@/lib/vaultService';
@@ -242,6 +242,8 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
   // penjelasan pola yang sama).
   const [brandIconSlug, setBrandIconSlug] = useState(entry?.brandIconSlug);
   const [brandPickerOpen, setBrandPickerOpen] = useState(false);
+  // v2.3.0: saran logo dari nama entri selama belum ada logo yang dipilih (mengetik "Bank Mandiri" → logo Livin).
+  const brandSuggestions = useMemo(() => (brandIconSlug ? [] : suggestBrandIcons(name, 3)), [name, brandIconSlug]);
   const [catSheetOpen, setCatSheetOpen] = useState(false);
   const [values,      setValues]      = useState<Partial<VaultEntry>>(entry ?? {});
   // v1.10.0: field KUSTOM (key di luar VaultEntry) disimpan terpisah
@@ -1395,6 +1397,20 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
               <Star size={18} fill={fav ? 'currentColor' : 'none'} />
             </button>
           </section>
+
+          {brandSuggestions.length > 0 && (
+            <div className="ef2-suggest" role="group" aria-label="Saran logo">
+              {brandSuggestions.map((b) => (
+                <button
+                  key={b.slug} type="button" className="ef2-suggest__chip"
+                  aria-label={`Pakai logo ${b.title}`} onClick={() => setBrandIconSlug(b.slug)}
+                >
+                  <EntryIcon entry={{ id: `saran-${b.slug}`, cat, name: b.title, brandIconSlug: b.slug } as VaultEntry} customCats={customCats} size="sm" />
+                  <span>{b.title}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <section>
             <h3 className="ef2-sec">Kategori</h3>

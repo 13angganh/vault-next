@@ -11,7 +11,8 @@ import { useAppStore }       from '@/lib/store/appStore';
 import { DEFAULT_CATEGORIES } from '@/lib/types';
 import { EntryCardMemo as EntryCard } from '@/components/entries/EntryCard';
 import { DetailView }        from '@/components/entries/DetailView';
-import { EntryForm }         from '@/components/entries/EntryForm';
+import { EntryForm, getFieldsForCat } from '@/components/entries/EntryForm';
+import { entryMatchesQuery } from '@/lib/entryFields';
 import { useToast }          from '@/components/ui/Toast';
 import type { VaultEntry }   from '@/lib/types';
 import type { SortType, FilterType } from '@/lib/store/appStore';
@@ -68,6 +69,7 @@ export const VaultListView = forwardRef<VaultListViewRef, VaultListViewProps>(
     const vault         = useAppStore((s) => s.vault);
     const recycleBin    = useAppStore((s) => s.recycleBin);
     const customCats    = useAppStore((s) => s.customCats);
+    const catOverrides  = useAppStore((s) => s.defaultCatFieldOverrides);
     // v2.0.0 (Tahap 3): lockedIds dilanggan lewat selector agar memo daftar ikut berubah
     // (sebelumnya dibaca lewat getState() di dalam memo tanpa masuk dependensi -> daftar "Terkunci" basi).
     const lockedIds     = useAppStore((s) => s.lockedIds);
@@ -132,16 +134,11 @@ export const VaultListView = forwardRef<VaultListViewRef, VaultListViewProps>(
         list = vault.filter((e) => e.cat === currentFilter);
       }
       if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        list = list.filter((e) =>
-          e.name.toLowerCase().includes(q) ||
-          (e.user ?? '').toLowerCase().includes(q) ||
-          (e.url ?? '').toLowerCase().includes(q) ||
-          (e.note ?? '').toLowerCase().includes(q) ||
-          (e.wifiSSID ?? '').toLowerCase().includes(q) ||
-          (e.cardHolder ?? '').toLowerCase().includes(q) ||
-          (e.emailAddr ?? '').toLowerCase().includes(q),
-        );
+        // v2.3.0: pencarian lewat entryMatchesQuery (lib/entryFields) — selain nama/user/url/catatan/SSID/pemegang/email kini juga
+        // No. Rekening, alamat & jaringan crypto, kontak 2FA, dan field kustom BIASA. Rahasia (password, kartu, seed, kode
+        // cadangan, field kustom bertipe password/multi) tetap tidak pernah dicari.
+        const q = searchQuery.trim().toLowerCase();
+        list = list.filter((e) => entryMatchesQuery(e, q, getFieldsForCat(e.cat, customCats, catOverrides)));
       }
       // Quick filter (hanya bila chipnya tampil; lihat chipsVisible)
     const quick = chipsVisible ? activeFilter : 'all';
@@ -159,7 +156,7 @@ export const VaultListView = forwardRef<VaultListViewRef, VaultListViewProps>(
       case 'cat_group':  copy.sort((a,b)=>a.cat.localeCompare(b.cat,'id')||a.name.localeCompare(b.name,'id')); break;
     }
     return copy;
-    }, [vault, recycleBin, currentFilter, searchQuery, isRecycleBin, chipsVisible, sortBy, activeFilter, lockedIds]);
+    }, [vault, recycleBin, currentFilter, searchQuery, isRecycleBin, chipsVisible, sortBy, activeFilter, lockedIds, customCats, catOverrides]);
 
     const handleCopy    = useCallback((_t: string, label: string) => showToast(`${label} disalin!`), [showToast]);
 

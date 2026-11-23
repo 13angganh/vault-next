@@ -740,7 +740,9 @@ describe('EntryForm — Crypto: multi-jaringan, multi-alamat per jaringan (v1.10
       const onSaved = vi.fn();
       render(<EntryForm onClose={() => {}} onSaved={onSaved} />);
       pilihKategori('Crypto');
-      fireEvent.change(screen.getByLabelText(/^Nama/), { target: { value: 'Wallet Solana' } });
+      // v2.3.0: nama "Wallet Solana" kini memunculkan chip saran logo bertulisan "Solana" dan bentrok dengan getByText('Solana') milik
+      // dropdown jaringan di bawah — nama dinetralkan agar test tetap menguji persis hal yang sama (pembuangan baris alamat kosong).
+      fireEvent.change(screen.getByLabelText(/^Nama/), { target: { value: 'Wallet Utama' } });
       fireEvent.click(screen.getByText('Tambah Jaringan'));
       fireEvent.click(screen.getByText('Pilih jaringan…'));
       fireEvent.click(screen.getByText('Solana'));
@@ -1197,5 +1199,65 @@ describe('EntryForm — mode edit: field multi dimuat dari entri tersimpan (Taha
     expect((screen.getByPlaceholderText('isian 8') as HTMLInputElement).value).toBe('');
     expect((screen.getByPlaceholderText('isian 10') as HTMLInputElement).value).toBe('');
     expect(screen.queryByPlaceholderText('isian 11')).not.toBeInTheDocument();
+  });
+});
+
+/* ───────── v2.3.0: saran logo dari nama entri ───────── */
+describe('EntryForm — saran logo dari nama entri (v2.3.0)', () => {
+  beforeEach(() => {
+    useAppStore.setState({
+      customCats: [], customNetworks: [],
+      masterPw: 'test-master-pw-untuk-suite-ini',
+      vaultMeta: { hint: '', recoveryHash: '', recovery: '', encMasterBySeed: '' },
+      vault: [], recycleBin: [],
+    });
+  });
+  const ketikNama = (v: string) => fireEvent.change(screen.getByLabelText(/^Nama/), { target: { value: v } });
+  const chips = () => within(screen.queryByRole('group', { name: 'Saran logo' }) ?? document.body).queryAllByRole('button').map((b) => b.getAttribute('aria-label'));
+
+  it('mengetik "Bank Mandiri" memunculkan satu saran (Livin\' by Mandiri); nama generik/tak dikenal tidak', () => {
+    render(<EntryForm onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.queryByRole('group', { name: 'Saran logo' })).not.toBeInTheDocument();
+    ketikNama('Bank Mandiri');
+    expect(chips()).toEqual(["Pakai logo Livin' by Mandiri"]);
+    ketikNama('Bank');
+    expect(screen.queryByRole('group', { name: 'Saran logo' })).not.toBeInTheDocument();
+    ketikNama('Father');
+    expect(screen.queryByRole('group', { name: 'Saran logo' })).not.toBeInTheDocument();
+  });
+
+  it('saran mengikuti nama dan paling banyak 3: "Akun Google Drive" → Google Drive lalu Google', () => {
+    render(<EntryForm onClose={() => {}} onSaved={() => {}} />);
+    ketikNama('Akun Google Drive');
+    expect(chips()).toEqual(['Pakai logo Google Drive', 'Pakai logo Google']);
+    expect(chips().length).toBeLessThanOrEqual(3);
+  });
+
+  it('mengetuk saran memilih logo itu: saran hilang dan logo ikut tersimpan di entri (brandIconSlug)', async () => {
+    const onSaved = vi.fn();
+    render(<EntryForm onClose={() => {}} onSaved={onSaved} />);
+    ketikNama('Twitter');
+    fireEvent.click(screen.getByRole('button', { name: 'Pakai logo X' }));
+    expect(screen.queryByRole('group', { name: 'Saran logo' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'budi' } });
+    fireEvent.click(screen.getByText('Tambah entri'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(onSaved.mock.calls[0][0].brandIconSlug).toBe('x');
+  });
+
+  it('entri yang SUDAH punya logo tidak diberi saran (pilihan pengguna dihormati)', () => {
+    render(<EntryForm entry={{ id: 'e1', cat: 'sosmed', name: 'Bank Mandiri', fav: false, brandIconSlug: 'brimo' }} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.queryByRole('group', { name: 'Saran logo' })).not.toBeInTheDocument();
+  });
+
+  it('tanpa mengetuk saran, logo TIDAK dipilih diam-diam (brandIconSlug kosong di payload)', async () => {
+    const onSaved = vi.fn();
+    render(<EntryForm onClose={() => {}} onSaved={onSaved} />);
+    ketikNama('Bank Mandiri');
+    expect(chips()).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'budi' } });
+    fireEvent.click(screen.getByText('Tambah entri'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(onSaved.mock.calls[0][0].brandIconSlug).toBeUndefined();
   });
 });

@@ -45,7 +45,7 @@ const dummyEntry: VaultEntry = {
   walletAddr: walletAddressPanjang,
 };
 
-async function captureAllDrawnText(vault: VaultEntry[]): Promise<string[]> {
+async function captureAllDrawnText(vault: VaultEntry[], extra: Partial<Parameters<typeof exportVaultPdf>[0]> = {}): Promise<string[]> {
   const drawnTexts: string[] = [];
   const spy = vi.spyOn(PDFPage.prototype, 'drawText').mockImplementation(function (
     this: PDFPage,
@@ -55,7 +55,7 @@ async function captureAllDrawnText(vault: VaultEntry[]): Promise<string[]> {
     return undefined as unknown as void;
   });
 
-  await exportVaultPdf({ vault, customCats: [], appVersion: '1.7.0' });
+  await exportVaultPdf({ vault, customCats: [], appVersion: '1.7.0', ...extra });
 
   spy.mockRestore();
   return drawnTexts;
@@ -110,5 +110,56 @@ describe('exportPdf — wrapping value panjang, bukan truncation (v1.6.1 fix, di
     // field mono seperti wallet address, tanpa spasi pemisah) harus
     // memuat keseluruhan address sebagai substring berurutan.
     expect(gabungan).toContain(walletAddressPanjang);
+  });
+});
+
+/* ───────── v2.3.0: ekspor tidak lagi gagal total & mencakup field yang dulu tak tercetak ───────── */
+describe('exportPdf — teks pengguna yang tak bisa di-encode WinAnsi tidak lagi menggagalkan seluruh ekspor (v2.3.0)', () => {
+  const entri = (o: Partial<VaultEntry>): VaultEntry => ({ id: 'x', cat: 'lainnya', name: 'Uji', fav: false, ...o });
+  const bukanWinAnsi = /[^\u0020-\u007E\u00A0-\u00FF\u20AC\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u2122\u0160\u0161\u017D\u017E\u0152\u0153\u0178\u0192\u02C6\u02DC\u2020\u2021\u2030\u2039\u203A\u201A\u201E]/;
+
+  it('catatan multibaris + emoji + aksara Arab: ekspor selesai (dulu melempar galat WinAnsi), baris baru jadi spasi', async () => {
+    const hasil = await captureAllDrawnText([entri({ name: 'Nama 😀 سلام', note: 'baris-satu\nbaris-dua\tTAB 😀' })]);
+    const gabungan = hasil.join(' ');
+    expect(gabungan).toContain('baris-satu');
+    expect(gabungan).toContain('baris-dua');
+    expect(gabungan).toContain('Nama ? ???');
+    for (const t of hasil) expect(t, `teks tercetak: ${t}`).not.toMatch(bukanWinAnsi);
+    expect(hasil.some((t) => /[\r\n\t]/.test(t))).toBe(false);
+  });
+
+  it('catatan panjang (> 200 karakter) tercetak UTUH — dulu dipotong diam-diam di 200 karakter', async () => {
+    const panjang = Array.from({ length: 120 }, (_, i) => `kata${i}`).join(' ') + ' PENANDA-AKHIR';
+    expect(panjang.length).toBeGreaterThan(600);
+    const gabungan = (await captureAllDrawnText([entri({ note: panjang })])).join(' ');
+    expect(gabungan).toContain('kata0');
+    expect(gabungan).toContain('kata119');
+    expect(gabungan).toContain('PENANDA-AKHIR');
+  });
+
+  it('No. Rekening bank tercetak dengan labelnya', async () => {
+    const gabungan = (await captureAllDrawnText([entri({ cat: 'bank', bankAccountNo: '1234567890' })])).join('|');
+    expect(gabungan).toContain('No. Rekening:');
+    expect(gabungan).toContain('1234567890');
+  });
+
+  it('2FA email, alamat per jaringan crypto, dan field kustom tercetak (berlabel dari definisi kategori)', async () => {
+    const hasil = await captureAllDrawnText(
+      [
+        entri({ id: 'a', cat: 'email', name: 'Gmail', twoFAEnabled: true, twoFAPhone: '0899111', twoFARecoveryEmail: 'pulih@x.id', twoFABackupCodes: ['KODE-1', 'KODE-2'] }),
+        entri({ id: 'b', cat: 'crypto', name: 'Dompet', walletNetworks: [{ id: 'n', network: 'Solana', addresses: ['SoLAlamat1'] }] }),
+        entri({ id: 'c', cat: 'lainnya', name: 'Klub', customFields: { nohp: '0812-7777' } }),
+      ],
+      { fieldDefsFor: (cat) => (cat === 'lainnya' ? [{ key: 'nohp', label: 'Nomor HP', isCustom: true }] : []) },
+    );
+    const g = hasil.join('|');
+    for (const s of ['Verifikasi 2 Langkah:', 'Aktif', 'Nomor Telepon Pemulihan:', '0899111', 'Email Pemulihan:', 'pulih@x.id', 'Kode Cadangan:', 'KODE-1', 'KODE-2', 'Solana:', 'SoLAlamat1', 'Nomor HP:', '0812-7777']) {
+      expect(g, s).toContain(s);
+    }
+  });
+
+  it('tanpa fieldDefsFor, field kustom tidak tercetak tetapi ekspor tetap berjalan', async () => {
+    const g = (await captureAllDrawnText([entri({ customFields: { nohp: '0812-7777' } })])).join('|');
+    expect(g).not.toContain('0812-7777');
   });
 });
