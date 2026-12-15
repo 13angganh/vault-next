@@ -3,7 +3,7 @@
 **PWA pengelola kata sandi offline** berbasis Next.js (App Router), TypeScript strict, Zustand, dan enkripsi AES-256-GCM.
 Nama lama: Vault Next (repo GitHub tetap `vault-next`).
 
-> **Versi saat ini:** v2.3.5 (perbaikan keamanan audit v2.3.0; ubah master password; hapus semua data)  
+> **Versi saat ini:** v2.4.0 (sidik jari permanen lewat WebAuthn PRF; sebelumnya: perbaikan keamanan audit v2.3.0, ubah master password, hapus semua data)  
 > **Repo:** https://github.com/13angganh/vault-next  
 > **Deploy:** Vercel (auto-deploy dari GitHub push)  
 > **Riwayat perubahan:** [CHANGELOG.md](CHANGELOG.md)
@@ -164,7 +164,8 @@ Setiap folder fitur punya `__tests__/` di sebelahnya.
 | `vault_data`, `vault_meta` | Data terenkripsi; metadata (hint, `encMasterBySeed`; `recoveryHash` kini selalu kosong sejak v2.3.1) |
 | `vault_pin`, `vault_pin_skip`, `vault_pin_attempts`, `vault_pin_locked_until` | `vault_pin` hanya **penanda preferensi** `{"session":true}` sejak v2.3.2 (tanpa hash, tanpa master password terenkripsi); PIN sebenarnya hanya di memori halaman. Plus status lewati-PIN dan lockout |
 | `vault_bio_enabled`, `vault_bio_cred` | Biometrik (WebAuthn): flag aktif dan credentialId |
-| ~~`vault_bio_sess`~~, ~~`vault_ss_mpw`~~ (**sessionStorage**) | **DEPRECATED sejak v2.3.1, tidak pernah ditulis lagi** — dulu menyimpan master password. Sisa data lama dihapus otomatis saat aplikasi dimuat dan saat vault dikunci |
+| `vault_bio_sess` | **v2.4.0: bukan lagi DEPRECATED.** Kunci lama yang dipakai ulang (tanpa kunci baru) untuk **blob "sidik jari permanen" v2**: JSON `{"v":2,"salt","iv","ct","cred"}` — master password yang dienkripsi AES-256-GCM dengan kunci turunan rahasia WebAuthn PRF (rahasia itu tidak pernah disimpan). Hanya ada bila perangkat mendukung PRF dan pengguna mengaktifkannya. **Beda dengan format lama (≤ v2.3.0):** dulu isinya master password yang hanya di-XOR dengan `vault_bio_cred` di sebelahnya (dapat dipulihkan siapa pun yang menyalin penyimpanan). Format lama itu TIDAK pernah dibaca lagi dan dibuang otomatis saat aplikasi dimuat dan saat vault dikunci; hanya blob v2 yang sah yang dipertahankan |
+| ~~`vault_ss_mpw`~~ (**sessionStorage**) | **DEPRECATED sejak v2.3.1, tidak pernah ditulis lagi** — dulu menyimpan master password polos. Sisa data lama selalu dihapus saat aplikasi dimuat dan saat vault dikunci |
 | `vault_theme`, `vault_autolock`, `vault_autosave` | Preferensi |
 | `vault_cats`, `vault_networks` | Kategori dan jaringan kustom |
 | `vault_bkp_ts`, `vault_bkp_data`, `vault_bkp_ivl`, `vault_bkp_dism` | Pengingat dan cache backup |
@@ -183,7 +184,7 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 | PIN 6 digit (hanya sesi, sejak v2.3.2) | Login cepat selama aplikasi terbuka (kunci otomatis/manual tetap bisa dibuka dengan PIN), masuk otomatis di digit ke-6; lockout setelah salah berulang. **Tidak disimpan di disk**: setelah aplikasi ditutup/dimuat ulang masuk dengan Master Password, lalu aplikasi menawarkan membuat PIN lagi. PIN lama dari versi sebelumnya dibuang saat aplikasi dimuat |
 | Master Password | Fallback login jika PIN tidak tersedia. Vault baru: minimal 12 karakter (sejak v2.3.3) |
 | Recovery Phrase | 5 kata acak otomatis saat membuat vault; vault lama (frasa diketik manual) tetap bisa dipulihkan |
-| Biometrik (WebAuthn) | Fingerprint / Face ID via platform authenticator. Sejak v2.3.1 aktif selama aplikasi tetap terbuka; setelah ditutup/dimuat ulang masuk dulu dengan master password |
+| Biometrik (WebAuthn) | Fingerprint / Face ID via platform authenticator. **Sejak v2.4.0 "sidik jari permanen"** di perangkat yang mendukung WebAuthn PRF: setelah aplikasi ditutup lalu dibuka lagi cukup satu sentuhan sidik jari (tanpa mengetik master password/frasa); pengguna lama ditawari mengaktifkannya sekali per halaman setelah login. Tanpa dukungan PRF perilaku v2.3.1–v2.3.5 tetap: aktif selama aplikasi terbuka, lalu masuk dulu dengan master password. Master password dan frasa pemulihan tetap cadangan login. Status di Pengaturan: "Aktif permanen" / "Aktif selama sesi". PIN tidak berubah (hanya sesi) |
 | Auto-lock | Timer kunci otomatis (pilihan durasi di Pengaturan) |
 | Lock per-entri | Entri dikunci individual dengan PIN |
 | Kategori | Pemilih kategori lewat sheet vertikal; kategori kustom (ikon + warna) |
@@ -214,6 +215,18 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
   `vault_bio_cred` yang tersimpan persis di sebelahnya — siapa pun yang membaca penyimpanan browser mendapat kunci
   vault. Kini sesi sidik jari hanya di memori halaman (`lib/bioSession.ts`). Verifikasi WebAuthn tetap hanya
   penghalang tampilan (hasil assertion tidak dipakai untuk menurunkan kunci).
+- **Sidik jari permanen (v2.4.0, WebAuthn PRF).** Chip keamanan perangkat menghasilkan rahasia 32 byte dari sidik jari + credential
+  (`prf.eval`); rahasia itu tidak pernah keluar dari perangkat dan **tidak pernah disimpan** (hanya variabel lokal selama satu
+  enkripsi/dekripsi). Kuncinya = HKDF-SHA-256(rahasia, info `aurum-vault/bio-prf/v2`); master password dienkripsi AES-256-GCM
+  (IV acak 12 byte, additionalData terikat pada credential) dan hanya blob terenkripsinya yang disimpan di `vault_bio_sess`.
+  Penyalin penyimpanan tanpa perangkat + sidik jari tidak dapat mendekripsinya. Master password tidak pernah ditulis polos/base64/XOR.
+  Blob dibuang saat ganti master password, "Hapus sidik jari", "Hapus semua data", atau bila terbukti usang (pengguna diminta
+  mengaktifkan ulang). **Batas yang jujur:** (1) dukungan PRF bergantung perangkat, OS, dan browser — tanpa itu aplikasi kembali ke
+  sesi-memori v2.3.5; pendaftaran lama (≤ v2.3.5, tanpa ekstensi PRF) mungkin harus dihapus dan didaftarkan ulang; (2) **passkey yang
+  disinkronkan ke akun cloud (mis. iCloud Keychain, Google Password Manager) berarti rahasia PRF juga tersedia di perangkat lain pada
+  akun itu** — keamanan blob lalu setara dengan keamanan akun cloud + sidik jari/PIN perangkat tersebut; (3) malware yang berjalan di
+  halaman yang sedang terbuka (master password ada di memori saat vault terbuka) atau yang dapat memicu sentuhan sidik jari atas nama
+  pengguna tidak tercakup; (4) di perangkat nyata fitur ini belum diuji oleh pengembang — hanya authenticator virtual dan tes unit.
 - **PIN hanya berlaku selama sesi (v2.3.2).** PIN 6 digit hanya ~20 bit: apa pun yang disimpan di disk dan diturunkan darinya
   (hash sebelum v2.3.1, atau master password yang dienkripsi PIN sebelum v2.3.2) dapat ditebak offline oleh siapa pun yang menyalin
   penyimpanan (10⁶ kemungkinan × ~700 ribu iterasi PBKDF2; estimasi kasar orde menit pada GPU, TIDAK diukur). Karena itu PIN kini

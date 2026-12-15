@@ -2,7 +2,7 @@
  * components/settings/__tests__/SettingsViewPrf.test.tsx — Aurum Vault v2.4.0
  *
  * Pengaturan → Sidik jari: "Hapus registrasi sidik jari" membuang blob v2 + credId + flag aktif + sesi memori;
- *
+ * baris Sidik jari menampilkan status "Aktif permanen" / "Aktif selama sesi" / "Belum didaftarkan".
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -52,5 +52,29 @@ describe('Pengaturan — hapus sidik jari', () => {
     expect(localStorage.getItem(LS_BIO_CRED_ID)).toBeNull();
     expect(localStorage.getItem(LS_BIO_ENABLED)).toBe('false');    // flag dimatikan oleh setBiometricEnabled(false)
     expect(getBioSession()).toBeNull();
+  });
+});
+
+describe('Pengaturan — status baris Sidik jari (3.6)', () => {
+  it('blob v2 ada → "Aktif permanen"', async () => {
+    const cred = await enroll();
+    await sealMasterPassword(MASTER, cred);
+    tampil();
+    expect(screen.getByText('Aktif permanen')).toBeInTheDocument();
+    expect(screen.queryByText('Aktif selama sesi')).not.toBeInTheDocument();
+  });
+
+  it('hanya terdaftar (tanpa blob) → "Aktif selama sesi"', async () => {
+    await enroll();
+    tampil();
+    expect(screen.getByText('Aktif selama sesi')).toBeInTheDocument();
+    expect(screen.queryByText('Aktif permanen')).not.toBeInTheDocument();
+  });
+
+  it('belum terdaftar → "Belum didaftarkan" (teks lama tidak berubah)', () => {
+    tampil();
+    expect(screen.getByRole('button', { name: /^Sidik jari/ })).toHaveTextContent('Belum didaftarkan');
+    expect(screen.queryByText('Aktif permanen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Aktif selama sesi')).not.toBeInTheDocument();
   });
 });

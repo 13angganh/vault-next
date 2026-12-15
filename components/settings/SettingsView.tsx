@@ -13,6 +13,7 @@ import {
   ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet, LockKeyhole, DatabaseZap,
 } from 'lucide-react';
 import { lsGet, LS_BIO_CRED_ID } from '@/lib/storage';
+import { hasPrfBlob } from '@/lib/bioPrf';
 import { AUTOLOCK_OPTIONS_MIN, APP_VERSION, APP_NAME } from '@/lib/constants';
 import { useAppStore }         from '@/lib/store/appStore';
 import { DEFAULT_CATEGORIES }  from '@/lib/types';
@@ -110,6 +111,8 @@ export function SettingsView({ onClose }: SettingsViewProps) {
 
   const isWebAuthnSupported = typeof window !== 'undefined' && !!window.PublicKeyCredential;
   const hasBioCredential    = typeof window !== 'undefined' && !!lsGet(LS_BIO_CRED_ID);
+  // v2.4.0: blob sidik jari permanen (WebAuthn PRF) ada → "Aktif permanen"; hanya terdaftar → "Aktif selama sesi"
+  const bioPermanent        = typeof window !== 'undefined' && hasPrfBlob();
   const pinOn   = hasPinSetup();
   const favs    = vault.filter((e) => e.fav).length;
   const lockLbl = AUTOLOCK_OPTIONS_MIN.find((o) => o.value === autoLockMinutes)?.label ?? '';
@@ -158,6 +161,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
             {isWebAuthnSupported && (hasBioCredential ? (
               <>
                 <Row icon={<Fingerprint size={18} />} tone="teal" label="Sidik jari"
+                  desc={bioPermanent ? 'Aktif permanen' : 'Aktif selama sesi'}
                   toggle={<Toggle checked={biometricEnabled} onChange={setBiometricEnabled} label={biometricEnabled ? 'Nonaktifkan biometrik' : 'Aktifkan biometrik'} />} />
                 <Row icon={<Trash2 size={18} />} danger label="Hapus registrasi sidik jari" onClick={() => setConfirmDeleteBio(true)} />
               </>

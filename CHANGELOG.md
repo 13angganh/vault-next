@@ -5,6 +5,80 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.4.0 — Sidik jari permanen (WebAuthn PRF) (2026-12-15)
+
+**MINOR (fitur).** Sebelumnya sidik jari hanya aktif selama halaman terbuka: master password di memori (`lib/bioSession.ts`) hilang saat
+aplikasi ditutup/dimuat ulang — disengaja (temuan kritis #1 v2.3.1: master password di disk membuat enkripsi tak berarti). Kini, di
+perangkat yang mendukung **WebAuthn PRF extension**, setelah aplikasi ditutup lalu dibuka lagi cukup satu sentuhan sidik jari — tanpa
+mengetik master password atau frasa pemulihan. **PIN tidak berubah** (tetap hanya sesi). Skema `VaultEntry`, kripto (`lib/crypto.ts`),
+format `vault_data`/`vault_meta`/backup `.vault`, dan daftar 19 kunci penyimpanan TIDAK berubah; tanpa dependensi baru; tanpa mengubah
+berkas beku (hash Kontrak 1 tidak berubah; `public/sw.js` hanya baris `CACHE_VER` lewat `npm run sw-version`).
+
+### Cara kerja
+- Chip keamanan perangkat menghasilkan rahasia 32 byte dari sidik jari + credential. Rahasia itu tidak pernah keluar dari perangkat dan
+  **tidak pernah disimpan** (hanya variabel lokal selama satu enkripsi/dekripsi, lalu di-nol-kan; bukan storage, memori global, state
+  React, atau log). Master password dienkripsi **AES-256-GCM** dengan kunci **HKDF-SHA-256**(rahasia, salt kosong, info
+  `aurum-vault/bio-prf/v2`); IV acak 12 byte per enkripsi; additionalData = `"aurum-vault|v2|" + credentialId` (blob terikat pada credential).
+- Blob disimpan di kunci lama `vault_bio_sess` (konstanta `LS_BIO_SESSION`; **kunci baru dilarang** Kontrak 2):
+  `{"v":2,"salt":"<b64 32 byte>","iv":"<b64 12 byte>","ct":"<b64 ciphertext+tag>","cred":"<b64 credentialId>"}`. `salt` = masukan PRF
+  (`prf.eval.first`). Master password tidak pernah ditulis polos/base64/XOR atau dienkripsi dengan kunci yang juga tersimpan.
+- Modul baru **`lib/bioPrf.ts`** (memakai `crypto.subtle` langsung karena `lib/crypto.ts` beku): `isPrfBlob`, `readPrfBlob`, `hasPrfBlob`,
+  `removePrfBlob`, `sealMasterPassword` (satu get PRF + tulis blob), `openMasterPassword` (satu get PRF + dekripsi), kripto murni
+  `encryptPrfBlob`/`decryptPrfBlob`, dan galat khusus `BioPrfDecryptError` / `BioPrfUnavailableError` / `BioPrfNoBlobError` (dekripsi
+  yang gagal tidak pernah mengembalikan string kosong).
+
+### Perubahan
+- **Registrasi** (Pengaturan → Sidik jari): `create` membawa `extensions:{prf:{}}`. Hanya `prf.enabled === true` yang dianggap didukung;
+  lalu SATU get PRF tambahan (sentuhan kedua — `results.first` dari `create` tidak diandalkan) menulis blob. Selain itu: tanpa blob,
+  alur v2.3.5 (sesi di memori) utuh, pesan netral: "Sidik jari aktif selama aplikasi terbuka. Perangkat ini belum mendukung login
+  sidik jari setelah aplikasi ditutup." Mode permanen: "Sidik jari aktif. Anda bisa masuk dengan sidik jari setelah aplikasi ditutup
+  dan dibuka lagi." Bila sentuhan PRF dibatalkan, credential tetap terdaftar dan "Coba Lagi" hanya mengulang penyegelan.
+- **Login** (`BiometricHintModal`, `LockScreen`): (a) ada sesi memori → dipakai seperti sebelumnya, TANPA PRF; (b) tanpa sesi memori tetapi ada
+  blob v2 → satu sentuhan PRF, hasilnya dibuka lewat jalur unlock yang sama lalu `setBioSession` (kunci otomatis berikutnya di halaman itu
+  tak meminta PRF lagi); (c) tidak ada keduanya → "Sesi biometrik belum aktif…". Tombol sidik jari (`ls2-bio`) tetap satu-satunya pemicu —
+  tidak ada sentuhan otomatis saat layar kunci muncul — dan tampil walau tidak ada sesi memori bila ada blob. Hasil dekripsi yang GAGAL
+  membuka vault (blob usang) → blob dibuang, "Sidik jari perlu diaktifkan ulang. Masuk dengan master password.", hitungan percobaan
+  tidak bertambah. PRF dibatalkan/gagal → pesan galat yang sudah ada, blob tidak dihapus.
+- **Aktivasi untuk pengguna lama** (`PrfActivationPrompt`, dipasang di `AppShell`): setelah vault terbuka, bila sidik jari terdaftar tetapi belum
+  ada blob v2 dan PRF belum terbukti tidak didukung, tampil SATU kali per halaman "Aktifkan sidik jari permanen". "Aktifkan" (gestur pengguna)
+  menjalankan `sealMasterPassword`; "Nanti" menunda sampai halaman dimuat ulang (variabel modul, tidak dipersist). Pendaftaran lama tanpa
+  hasil PRF → "Perangkat ini belum mendukung sidik jari permanen untuk pendaftaran lama. Hapus sidik jari di Pengaturan lalu daftarkan ulang."
+  dan tidak ditanya lagi di halaman itu.
+- **Siklus hidup blob:** `changeMasterPassword` membuang blob (berisi password lama; sesi memori diganti password baru; prompt aktivasi muncul
+  lagi); "Hapus registrasi sidik jari" membuang blob + credId + flag + sesi memori; `wipeAllVaultData`/`clearAllVaultData` membuang blob.
+- **`purgeLegacySessionSecrets`** (dipanggil `lock()` dan `scrubLegacySecrets` saat aplikasi dimuat) kini menghapus `vault_bio_sess` HANYA bila
+  isinya BUKAN blob v2 yang sah (JSON object, `v === 2`, `salt`/`iv`/`ct`/`cred` bertipe string); sisa format XOR lama, string acak, dan blob
+  rusak tetap dibuang dan tidak pernah membuat crash. `sessionStorage[vault_ss_mpw]` tetap selalu dibuang.
+- **Pengaturan:** baris Sidik jari menampilkan "Aktif permanen" (blob v2 ada) atau "Aktif selama sesi" (hanya terdaftar).
+
+### Perubahan perilaku
+- `vault_bio_sess` yang di v2.3.1–v2.3.5 selalu dibuang kini dapat berisi blob v2 yang sengaja DIPERTAHANKAN (termasuk saat vault dikunci).
+- Di perangkat yang mendukung PRF, pengguna lama ditawari mengaktifkan sidik jari permanen setelah login; tanpa dukungan PRF perilaku v2.3.5 tetap.
+
+### Batas yang masih ada (jujur)
+- **Dukungan PRF bergantung perangkat, OS, dan browser.** Tanpa itu aplikasi kembali ke sesi-memori v2.3.5. Pada perangkat yang tidak mendukung
+  PRF, prompt aktivasi tampil lagi setiap halaman dimuat sampai pengguna menekan "Aktifkan" lalu mendapat pesan tidak didukung (status itu sengaja
+  tidak dipersist: kunci penyimpanan baru dilarang).
+- **Passkey yang disinkronkan ke akun cloud** (iCloud Keychain, Google Password Manager, dll.) berarti rahasia PRF juga tersedia di perangkat lain pada
+  akun itu; keamanan blob lalu setara dengan akun cloud + sidik jari/PIN perangkat tersebut.
+- **Malware yang berjalan di halaman yang sedang terbuka** tidak tercakup (master password ada di memori halaman saat vault terbuka; skrip juga
+  dapat memicu sentuhan sidik jari saat pengguna menyetujui).
+- Kunci blob hanya setara kekuatan rahasia PRF + pengamanan perangkat; master password lemah tetap lemah bagi yang menyalin `vault_data`.
+- Belum diuji di perangkat nyata (Android/iOS, sensor sungguhan) — hanya authenticator virtual Chromium dan tes unit; lihat Pengujian.
+
+### Pengujian
+- Dibuat gagal lebih dulu, lalu implementasi. Tes baru (97): `bioPrf` (27: round trip, tidak ada rahasia di storage, kegagalan dekripsi — bit ciphertext/IV/
+  cred/salt/rahasia PRF lain, AAD, PRF tidak tersedia), `bioPrfPurge` (33: purge/scrub/`lock()`), `bioPrfLifecycle` (5), `LockScreenPrf` (11: urutan (a)/(b)/(c),
+  blob usang, pembatalan), `BiometricPrfRegister` (7), `PrfActivationPrompt` (10), `SettingsViewPrf` (4). Authenticator palsu
+  (`lib/__tests__/helpers/mockAuthenticator.ts`) deterministik (HMAC rahasia-perangkat + credId + salt) dan menolak credId/salt yang berbeda.
+- Mutasi yang terdeteksi: master password ditulis polos, keluaran PRF disimpan, AAD dihapus di kedua sisi, purge menghapus blob v2, `changeMasterPassword`
+  tidak menghapus blob.
+- Browser nyata: Chromium 158 + CDP `WebAuthn.addVirtualAuthenticator` (`hasPrf`, `hasUserVerification`, `isUserVerified`, presence otomatis,
+  `ctap2`, `internal`) pada build produksi (`next start`): 31 pemeriksaan lulus, termasuk skenario fallback tanpa PRF; tanpa galat konsol.
+- Total: 81 berkas / 1454 tes (sebelumnya 74 / 1357); Kontrak 1, 2, dan 4 `dataCompat.test.ts` tetap lulus tanpa mengubah daftar kunci atau hash.
+
+---
+
 ## v2.3.5 — Temuan rendah #13–#16 (2026-12-15)
 
 **PATCH (keamanan + perawatan).** Mengerjakan temuan **rendah #13–#16** dari `AUDIT-v2.3.0.md`; tes regresi gagal lebih dulu, satu commit per

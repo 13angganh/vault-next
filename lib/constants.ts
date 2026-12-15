@@ -54,10 +54,15 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * vault_networks), throttle aktivitas auto-lock + selector sempit di app/page.tsx. Skema, kripto, kunci penyimpanan, dan format
  * backup TIDAK berubah.
  *
+ * 2.4.0 = MINOR (fitur): "sidik jari permanen" lewat WebAuthn PRF (lib/bioPrf.ts) — di perangkat yang mendukungnya sidik jari dapat membuka vault
+ * setelah aplikasi ditutup dan dibuka lagi. Master password disegel AES-256-GCM dengan kunci turunan rahasia chip keamanan (tidak pernah
+ * disimpan) di kunci lama `vault_bio_sess` (blob v2); tanpa dukungan PRF perilaku v2.3.5 (sesi di memori) tetap. PIN tidak berubah. Skema
+ * VaultEntry, kripto (lib/crypto.ts), daftar kunci penyimpanan, dan format backup .vault TIDAK berubah.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.3.5';
+export const APP_VERSION = '2.4.0';
 
 /** v2.3.3: panjang minimum master password (vault baru dan, sejak v2.3.5, saat mengubah master password). */
 export const MIN_MASTER_PW_LENGTH = 12;
