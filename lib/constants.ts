@@ -54,6 +54,9 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  */
 export const APP_VERSION = '2.3.4';
 
+/** v2.3.3: panjang minimum master password (vault baru dan, sejak v2.3.5, saat mengubah master password). */
+export const MIN_MASTER_PW_LENGTH = 12;
+
 /** Auto-lock default timeout (menit) */
 export const AUTO_LOCK_DEFAULT_MIN = 5;
 

@@ -12,13 +12,14 @@ import { Eye, EyeOff, ShieldCheck, KeyRound, ArrowRight, ArrowLeft, CheckCircle2
 import { generateRecoveryPhrase } from '@/lib/recoveryPhrase';
 import { copyToClipboard } from '@/lib/clipboard';
 import { Button } from '@/components/ui/primitives';
+import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
 
 interface SetupFlowProps {
   onComplete: (masterPw: string, hint: string, recoveryPhrase: string) => Promise<void>;
 }
 
-/** v2.3.3: panjang minimum master password untuk vault BARU (sebelumnya 6). */
-export const MIN_MASTER_PW_LENGTH = 12;
+/** v2.3.3: panjang minimum master password untuk vault BARU (sebelumnya 6). Sejak v2.3.5 didefinisikan di lib/constants.ts. */
+export { MIN_MASTER_PW_LENGTH };
 
 type Step = 'password' | 'hint' | 'recovery' | 'done';
 

@@ -11,11 +11,12 @@
 
 import { encrypt, decrypt, decryptLegacy } from '@/lib/crypto';
 import { clearPinLength } from '@/lib/pinLength';
-import { purgeLegacySessionSecrets } from '@/lib/bioSession';
+import { purgeLegacySessionSecrets, clearBioSessionMemory, rememberForBiometric } from '@/lib/bioSession';
+import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
 import {
   lsGet, lsSet, lsRemove, lsGetJson, lsSetJson,
   saveVaultData, loadVaultData, hasVaultData,
-  LS_META, LS_PIN, LS_BACKUP, LS_BKPDATA, LS_PIN_SKIPPED,
+  LS_KEY, LS_META, LS_PIN, LS_BACKUP, LS_BKPDATA, LS_PIN_SKIPPED,
 } from '@/lib/storage';
 import type {
   VaultEntry, VaultMeta, CustomCategory, CategoryFieldDef, CryptoNetworkOption,
@@ -271,6 +272,118 @@ export async function recoverMasterPw(recoveryPhrase: string): Promise<string> {
     }
     throw new Error('Recovery phrase salah');
   }
+}
+
+// ─── Ubah master password (temuan #14, v2.3.5) ────────────────────────────────
+
+export interface ChangeMasterPasswordOptions {
+  /** Master password saat ini (diverifikasi dengan mendekripsi vault_data yang tersimpan). */
+  oldPw: string;
+  newPw: string;
+  /**
+   * Frasa pemulihan yang berlaku. WAJIB bila vault punya `encMasterBySeed` (kecuali `dropRecovery`): blob itu berisi
+   * master password yang dienkripsi frasa, jadi hanya pemegang frasa yang bisa memperbaruinya. Bila dibiarkan apa
+   * adanya, frasa akan mengembalikan password LAMA yang sudah tidak membuka apa pun.
+   */
+  recoveryPhrase?: string;
+  /** Buang pemulihan lewat frasa (untuk pengguna yang kehilangan frasanya). Setelah itu frasa tidak berlaku lagi. */
+  dropRecovery?: boolean;
+  /** Petunjuk password baru. `undefined` = pertahankan yang lama; string kosong = tanpa petunjuk. */
+  hint?: string;
+}
+
+/**
+ * Mengganti master password: re-enkripsi `vault_data` (beserta `meta.encMasterBySeed` di dalamnya) dan `vault_meta`
+ * dengan password baru. Mengembalikan meta baru agar pemanggil memperbarui store.
+ *
+ * ATOMIK. Semua kripto (PBKDF2 yang lambat) selesai DULU di memori, termasuk uji buka ulang hasil enkripsi dengan
+ * password baru; baru kemudian dua penulisan sinkron ke localStorage. Bila salah satunya gagal (kuota), kunci yang
+ * sudah sempat ditulis dikembalikan persis ke nilai semula — vault tetap terbuka dengan password lama.
+ *
+ * Sesudah sukses:
+ *  - PIN sesi dibuang (blob-nya mengenkripsi password LAMA). Penanda preferensi PIN tetap, sehingga pengguna
+ *    ditawari membuat PIN lagi (SessionPinPrompt/PINSettingsPanel);
+ *  - sesi biometrik di memori diganti password baru (bila sidik jari terdaftar) atau dikosongkan;
+ *  - salinan backup terakhir di penyimpanan (`vault_bkp_data`, terenkripsi password LAMA) dan penanda waktunya dibuang,
+ *    supaya password yang bocor tidak tetap membuka isi vault lewat salinan itu. Berkas `.vault` yang pernah
+ *    diunduh tidak terjangkau: pengguna perlu membuat backup baru dan membuang yang lama.
+ */
+export async function changeMasterPassword(opts: ChangeMasterPasswordOptions): Promise<VaultMeta> {
+  const { oldPw, newPw, recoveryPhrase, dropRecovery = false } = opts;
+
+  if (newPw.length < MIN_MASTER_PW_LENGTH) throw new Error(`Password baru minimal ${MIN_MASTER_PW_LENGTH} karakter`);
+  if (newPw === oldPw) throw new Error('Password baru tidak boleh sama dengan password lama');
+  if (opts.hint !== undefined && opts.hint.trim() && opts.hint.toLowerCase().includes(newPw.toLowerCase())) {
+    throw new Error('Petunjuk tidak boleh memuat password');
+  }
+
+  const oldCipher = loadVaultData();
+  if (!oldCipher) throw new Error('Vault belum dibuat');
+
+  let plain: string;
+  try {
+    plain = await decrypt(oldCipher, oldPw);
+  } catch {
+    throw new Error('Password lama salah');
+  }
+  const data = JSON.parse(plain) as VaultBackupPayload;
+  const storedMeta = lsGetJson<VaultMeta | null>(LS_META, null);
+
+  // Frasa pemulihan: harus terbukti benar DAN terbukti menyimpan password lama sebelum diganti.
+  let encMasterBySeed = '';
+  const seedBlob = storedMeta?.encMasterBySeed || data.meta?.encMasterBySeed || '';
+  if (seedBlob && !dropRecovery) {
+    if (!recoveryPhrase || !recoveryPhrase.trim()) {
+      throw new Error('Frasa pemulihan diperlukan untuk memperbarui pemulihan (atau pilih buang pemulihan)');
+    }
+    const canonical = normalizeRecoveryPhrase(recoveryPhrase);
+    const legacy = legacyNormalizeRecoveryPhrase(recoveryPhrase);
+    let recovered: string | null = null;
+    for (const cand of canonical === legacy ? [canonical] : [canonical, legacy]) {
+      try { recovered = await decrypt(seedBlob, cand); break; } catch { /* coba bentuk berikutnya */ }
+    }
+    if (recovered === null) throw new Error('Frasa pemulihan salah');
+    if (recovered !== oldPw) throw new Error('Frasa pemulihan tidak cocok dengan password lama');
+    encMasterBySeed = await encrypt(newPw, canonical);
+  }
+
+  const newMeta: VaultMeta = {
+    hint:            opts.hint !== undefined ? opts.hint.trim() : (storedMeta?.hint ?? data.meta?.hint ?? ''),
+    recoveryHash:    '',
+    recovery:        '',
+    encMasterBySeed,
+  };
+  const innerJson = JSON.stringify({ ...data, meta: newMeta });
+  const newCipher = await encrypt(innerJson, newPw);
+
+  // Jaring pengaman: hasil enkripsi harus benar-benar terbuka dengan password baru SEBELUM menyentuh penyimpanan.
+  if ((await decrypt(newCipher, newPw)) !== innerJson) throw new Error('Verifikasi hasil enkripsi gagal; tidak ada yang diubah');
+
+  // Penulisan atomik (dua kunci): rollback kunci yang sudah tertulis bila ada yang gagal.
+  const prevData = lsGet(LS_KEY);
+  const prevMeta = lsGet(LS_META);
+  let wroteData = false;
+  let wroteMeta = false;
+  try {
+    saveVaultData(newCipher);  wroteData = true;
+    lsSetJson(LS_META, newMeta); wroteMeta = true;
+  } catch (err) {
+    const restore = (key: string, prev: string | null) => { if (prev === null) lsRemove(key); else lsSet(key, prev); };
+    try {
+      if (wroteMeta) restore(LS_META, prevMeta);
+      if (wroteData) restore(LS_KEY, prevData);
+    } catch {
+      throw new Error('Gagal menyimpan dan pemulihan otomatis juga gagal. Segera ekspor backup dari vault yang terbuka.');
+    }
+    throw err;
+  }
+
+  lsRemove(LS_BKPDATA);
+  lsRemove(LS_BACKUP);
+  pinSession = null;               // penanda preferensi PIN (LS_PIN) sengaja dipertahankan
+  clearBioSessionMemory();
+  rememberForBiometric(newPw);
+  return newMeta;
 }
 
 // ─── Backup Export ────────────────────────────────────────────────────────────

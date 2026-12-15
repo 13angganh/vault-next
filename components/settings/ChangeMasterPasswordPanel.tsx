@@ -1,0 +1,143 @@
+'use client';
+
+/**
+ * Vault Next — ChangeMasterPasswordPanel (v2.3.5, temuan #14)
+ *
+ * Ganti master password tanpa membuat vault baru. Logika (re-enkripsi atomik, reset PIN sesi/biometrik, pembuangan
+ * salinan backup lama) ada di `changeMasterPassword` (lib/vaultService.ts); panel ini hanya mengumpulkan input,
+ * memvalidasi, lalu memperbarui store setelah sukses.
+ *
+ * Bila vault punya frasa pemulihan, frasa WAJIB dimasukkan (ia menyimpan master password dan ikut diperbarui).
+ * Pengguna yang kehilangan frasa dapat memilih membuang pemulihan lewat frasa.
+ */
+
+import { useState } from 'react';
+import { KeyRound, AlertTriangle, Loader2, CheckCircle2 } from 'lucide-react';
+import { changeMasterPassword } from '@/lib/vaultService';
+import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
+import { useAppStore } from '@/lib/store/appStore';
+import { Button } from '@/components/ui/primitives';
+import { PasswordStrengthMeter } from '@/components/ui/PasswordStrengthMeter';
+
+interface Props {
+  /** Dipanggil setelah sukses dan pesan sukses sempat tampil. */
+  onDone?: () => void;
+}
+
+export function ChangeMasterPasswordPanel({ onDone }: Props = {}) {
+  const hasRecovery = useAppStore((s) => !!s.vaultMeta?.encMasterBySeed);
+  const currentHint = useAppStore((s) => s.vaultMeta?.hint ?? '');
+
+  const [oldPw,    setOldPw]    = useState('');
+  const [newPw,    setNewPw]    = useState('');
+  const [confirm,  setConfirm]  = useState('');
+  const [phrase,   setPhrase]   = useState('');
+  const [drop,     setDrop]     = useState(false);
+  const [hint,     setHint]     = useState(currentHint);
+  const [error,    setError]    = useState('');
+  const [loading,  setLoading]  = useState(false);
+  const [done,     setDone]     = useState(false);
+
+  const submit = async () => {
+    setError('');
+    if (!oldPw) { setError('Masukkan password saat ini'); return; }
+    if (newPw.length < MIN_MASTER_PW_LENGTH) { setError(`Password baru minimal ${MIN_MASTER_PW_LENGTH} karakter`); return; }
+    if (newPw === oldPw) { setError('Password baru tidak boleh sama dengan password lama'); return; }
+    if (newPw !== confirm) { setError('Konfirmasi password tidak cocok'); return; }
+    if (hasRecovery && !drop && !phrase.trim()) { setError('Masukkan frasa pemulihan, atau pilih buang pemulihan'); return; }
+
+    setLoading(true);
+    try {
+      const meta = await changeMasterPassword({
+        oldPw, newPw,
+        recoveryPhrase: hasRecovery && !drop ? phrase : undefined,
+        dropRecovery: drop,
+        hint,
+      });
+      // Vault mungkin terkunci otomatis selama PBKDF2 berjalan: jangan menulis password ke store yang sudah dikosongkan.
+      const st = useAppStore.getState();
+      if (st.isUnlocked) { st.setMasterPw(newPw); st.setVaultMeta(meta); }
+      setOldPw(''); setNewPw(''); setConfirm(''); setPhrase('');
+      setDone(true);
+      setTimeout(() => onDone?.(), 2500);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal mengubah master password');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (done) {
+    return (
+      <div className="pin-settings" role="status">
+        <p className="form-hint" style={{ color: 'var(--success)' }}>
+          <CheckCircle2 size={17} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />
+          Master password berhasil diubah.
+        </p>
+        <p className="form-hint">
+          PIN sesi direset — atur PIN lagi di Pengaturan bila perlu. Salinan backup yang tersimpan di perangkat ini sudah
+          dibuang karena masih memakai password lama. Berkas <code>.vault</code> yang pernah Anda unduh tetap terkunci
+          dengan password lama: buat backup baru, lalu hapus yang lama.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pin-settings">
+      <p className="pin-settings__warn">
+        <AlertTriangle size={17} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />
+        Seluruh vault dienkripsi ulang dengan password baru. Proses ini beberapa detik; jangan tutup halaman.
+      </p>
+
+      <div className="form-group">
+        <label className="form-label" htmlFor="cmp-old">Password saat ini</label>
+        <input id="cmp-old" className="input" type="password" autoComplete="current-password" value={oldPw}
+          onChange={(e) => { setOldPw(e.target.value); setError(''); }} disabled={loading} autoFocus />
+      </div>
+
+      <div className="form-group">
+        <label className="form-label" htmlFor="cmp-new">Password baru (min. {MIN_MASTER_PW_LENGTH} karakter)</label>
+        <input id="cmp-new" className="input" type="password" autoComplete="new-password" value={newPw}
+          onChange={(e) => { setNewPw(e.target.value); setError(''); }} disabled={loading} />
+        <PasswordStrengthMeter password={newPw} />
+      </div>
+
+      <div className="form-group">
+        <label className="form-label" htmlFor="cmp-confirm">Ulangi password baru</label>
+        <input id="cmp-confirm" className="input" type="password" autoComplete="new-password" value={confirm}
+          onChange={(e) => { setConfirm(e.target.value); setError(''); }} disabled={loading} />
+      </div>
+
+      {hasRecovery && (
+        <div className="form-group">
+          <label className="form-label" htmlFor="cmp-phrase">Frasa pemulihan</label>
+          <textarea id="cmp-phrase" className="input mono" rows={3} value={phrase}
+            autoCapitalize="off" autoCorrect="off" spellCheck={false}
+            placeholder="Tempel 24 kata frasa pemulihan Anda"
+            onChange={(e) => { setPhrase(e.target.value); setError(''); }} disabled={loading || drop} />
+          <p className="form-hint">Frasa menyimpan password; ia ikut diperbarui agar tetap bisa memulihkan vault ini.</p>
+          <label className="form-hint" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input type="checkbox" checked={drop} onChange={(e) => { setDrop(e.target.checked); setError(''); }} disabled={loading} />
+            Saya tidak punya frasanya — buang pemulihan lewat frasa
+          </label>
+        </div>
+      )}
+
+      <div className="form-group">
+        <label className="form-label" htmlFor="cmp-hint">Petunjuk password baru (opsional)</label>
+        <input id="cmp-hint" className="input" type="text" value={hint} maxLength={120}
+          onChange={(e) => { setHint(e.target.value); setError(''); }} disabled={loading} />
+        <p className="form-hint">Disimpan tanpa enkripsi dan tampil di layar kunci. Jangan tulis password-nya.</p>
+      </div>
+
+      {error && <p className="form-error" role="alert">{error}</p>}
+
+      <div className="pin-settings__form-actions">
+        <Button variant="primary" onClick={submit} disabled={loading} leftIcon={!loading ? <KeyRound size={17} /> : undefined}>
+          {loading ? <Loader2 size={17} style={{ animation: 'spin 1s linear infinite' }} /> : 'Ubah Master Password'}
+        </Button>
+      </div>
+    </div>
+  );
+}
