@@ -58,6 +58,18 @@ function normalizeMeta(raw: Partial<VaultMeta>): VaultMeta {
   };
 }
 
+// ─── Normalisasi frasa pemulihan (temuan #8) ──────────────────────────────────
+
+/** Bentuk kanonik: huruf kecil, kata dipisah tepat satu spasi (toleran spasi ganda/tab/newline). */
+export function normalizeRecoveryPhrase(phrase: string): string {
+  return phrase.trim().toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+}
+
+/** Bentuk lama (≤ v2.3.3) — hanya untuk kompatibilitas vault lama. */
+function legacyNormalizeRecoveryPhrase(phrase: string): string {
+  return phrase.trim().toLowerCase();
+}
+
 // ─── Setup Pertama Kali ───────────────────────────────────────────────────────
 
 export async function setupVault(payload: SetupPayload): Promise<void> {
@@ -68,7 +80,7 @@ export async function setupVault(payload: SetupPayload): Promise<void> {
     recoveryHash:    '', // v2.3.1: tidak lagi menyimpan hash frasa (lihat normalizeMeta)
     recovery:        '',
     encMasterBySeed: recoveryPhrase
-      ? await encrypt(masterPw, recoveryPhrase.trim().toLowerCase())
+      ? await encrypt(masterPw, normalizeRecoveryPhrase(recoveryPhrase))
       : '',
   };
 
@@ -242,7 +254,8 @@ export async function recoverMasterPw(recoveryPhrase: string): Promise<string> {
     throw new Error('Recovery phrase belum dikonfigurasi di vault ini');
   }
 
-  const normalized = recoveryPhrase.trim().toLowerCase();
+  const normalized = normalizeRecoveryPhrase(recoveryPhrase);
+  const legacy = legacyNormalizeRecoveryPhrase(recoveryPhrase);
 
   // v2.3.1: TIDAK ada pra-pemeriksaan hash. Frasa hanya 55 bit; hash SHA-256 polos di localStorage membuatnya bisa
   // ditebak dengan kecepatan hash biasa. Kini tebakan wajib melewati PBKDF2 (~700 ribu iterasi) per percobaan, dan
@@ -250,6 +263,12 @@ export async function recoverMasterPw(recoveryPhrase: string): Promise<string> {
   try {
     return await decrypt(raw.encMasterBySeed, normalized);
   } catch {
+    // Vault lama dienkripsi dengan normalisasi lama (spasi dalam apa adanya): coba sebagai cadangan.
+    if (legacy !== normalized) {
+      try {
+        return await decrypt(raw.encMasterBySeed, legacy);
+      } catch { /* jatuh ke galat di bawah */ }
+    }
     throw new Error('Recovery phrase salah');
   }
 }

@@ -16,10 +16,12 @@ import {
   removePin,
   exportBackup,
   importBackup,
+  recoverMasterPw,
   type SetupPayload,
   type UnlockPayload,
 } from '../vaultService';
 import { clearAllVaultData } from '../storage';
+import { encrypt } from '../crypto';
 import type { VaultEntry, VaultMeta } from '../types';
 
 // Clear semua data sebelum setiap test
@@ -180,4 +182,35 @@ describe('exportBackup + importBackup — kompatibilitas brandIconSlug (v1.11.0)
     expect(restored.vault.find((e) => e.id === 'e3')?.brandIconSlug).toBeUndefined();
     expect(restored.vault.find((e) => e.id === 'e4')?.brandIconSlug).toBe('gmail');
   });
+});
+
+// Temuan #8 (AUDIT-v2.3.0): normalisasi frasa pemulihan harus toleran spasi/tab/newline
+describe('recoverMasterPw — normalisasi frasa (temuan #8)', () => {
+  const clean = baseSetup.recoveryPhrase;
+
+  it('frasa ditempel dengan spasi ganda/tab/newline/spasi ujung tetap diterima', async () => {
+    await setupVault(baseSetup);
+    const messy = '  ' + clean.split(' ').slice(0, 6).join('  ') + '\t' + clean.split(' ').slice(6, 12).join('\n') + ' ' + clean.split(' ').slice(12).join(' \r\n ') + '\n';
+    expect(await recoverMasterPw(messy)).toBe(baseSetup.masterPw);
+    expect(await recoverMasterPw(clean.toUpperCase())).toBe(baseSetup.masterPw);
+  }, 60000);
+
+  it('setupVault menormalkan frasa yang dimasukkan berantakan (sisi setup)', async () => {
+    await setupVault({ ...baseSetup, recoveryPhrase: clean.replace(/ /g, '  ') + '\n' });
+    expect(await recoverMasterPw(clean)).toBe(baseSetup.masterPw);
+  }, 60000);
+
+  it('vault lama (dienkripsi dengan trim().toLowerCase() saja) tetap pulih', async () => {
+    const legacyPhrase = 'Alpha  beta\tgamma delta';
+    await setupVault(baseSetup);
+    const meta = JSON.parse(localStorage.getItem('vault_meta') as string);
+    meta.encMasterBySeed = await encrypt(baseSetup.masterPw, legacyPhrase.trim().toLowerCase());
+    localStorage.setItem('vault_meta', JSON.stringify(meta));
+    expect(await recoverMasterPw(legacyPhrase)).toBe(baseSetup.masterPw);
+  }, 60000);
+
+  it('frasa salah tetap ditolak', async () => {
+    await setupVault(baseSetup);
+    await expect(recoverMasterPw('salah salah salah')).rejects.toThrow(/Recovery phrase salah/);
+  }, 60000);
 });
