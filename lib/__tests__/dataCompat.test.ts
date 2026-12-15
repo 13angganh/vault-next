@@ -78,9 +78,12 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
   // package-lock.json berubah karena pembaruan itu → dikunci ulang ke baseline v2.1.0 di bawah (perubahan berikutnya wajib disengaja).
   // v2.2.0+: satu-satunya perubahan lock = dua field "version" akar (ikut APP_VERSION). Dependensi tidak berubah:
   // setelah dua field itu dinetralkan (ke 2.1.0), hash HARUS sama dengan baseline v2.1.0.
-  it('package-lock.json identik byte-per-byte dengan baseline v2.1.0 (Next.js 16.4.6) selain dua field version akar (v2.2.0+)', () => {
+  // v2.3.5 (temuan #13, disetujui pemilik proyek): baseline dikunci ulang SEKALI karena dua dependensi transitif yang rentan
+  // dinaikkan di dalam rentang semver yang sudah ada (package.json tidak berubah): source-map-js 1.2.1 → 1.3.0 dan
+  // baseline-browser-mapping 2.10.25 → 2.11.44. Hash lama (v2.1.0): 55893dacc1888528be2d9acf4447e6f7a3b8297c9c3b13657c97cb5cc21b8857.
+  it('package-lock.json identik byte-per-byte dengan baseline v2.3.5 (Next.js 16.4.6; dua dependensi transitif dinaikkan, #13) selain dua field version akar', () => {
     const netral = (s: string) => { let n = 0; return s.replace(/"version": "\d+\.\d+\.\d+"/g, (m) => (n++ < 2 ? '"version": "2.1.0"' : m)); };
-    expect(fileSha('package-lock.json', netral)).toBe('55893dacc1888528be2d9acf4447e6f7a3b8297c9c3b13657c97cb5cc21b8857');
+    expect(fileSha('package-lock.json', netral)).toBe('10518f8da1f8a0a3b1836ff9ad32c0826210c1ca5f758f5afac9e9e4ded74f87');
   });
 
   it('package-lock.json konsisten dengan package.json untuk Next.js dan eslint-config-next', () => {
