@@ -8,18 +8,23 @@
  *  - tampilan per mode/langkah (register/auth; idle, memuat, sukses, galat, sesi habis, tidak didukung);
  *  - cara menutup (tombol, latar) dan penguncian saat memuat;
  *  - pesan galat untuk NotAllowedError / NotSupportedError / galat lain / hasil null;
- *  - logika penyimpanan sesi (kunci vault_bio_cred, vault_ss_mpw, vault_bio_sess = XOR credentialId
- *    lalu base64 — kontrak data, diperiksa dengan dekoder INDEPENDEN) dan auto-pemicu mode auth;
+ *  - sesi biometrik HANYA DI MEMORI (v2.3.1, perbaikan keamanan kritis): master password TIDAK PERNAH ditulis ke
+ *    localStorage/sessionStorage, dan sisa data versi lama (vault_ss_mpw, vault_bio_sess) TIDAK dipakai; plus
+ *    auto-pemicu mode auth;
  *  - opsi yang DIKIRIM ke API (argumen panggilan stub): userVerification wajib, platform authenticator, challenge 32 byte.
  * Cek manual di perangkat nyata tetap wajib (Android Chrome / iOS Safari): daftar sidik jari di Pengaturan,
  * kunci → buka dengan sidik jari, tolak/batalkan, dan ganti sidik jari di OS.
  *
  * Riwayat:
  *  - v2.0.0 (Tahap 4B): file dibuat (sebelumnya komponen ini tidak punya test).
+ *  - v2.3.1: kontrak penyimpanan sesi ditulis ulang (XOR di localStorage + sessionStorage dihapus karena master
+ *    password dapat dipulihkan dari salinan penyimpanan; kini hanya memori). Dekoder XOR independen dipertahankan
+ *    HANYA untuk membuktikan bahwa data warisan tidak lagi dipakai.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { BiometricHintModal, clearBioSession } from '../BiometricHintModal';
+import { setBioSession, getBioSession, clearBioSessionMemory } from '@/lib/bioSession';
 
 /* ── stub WebAuthn ── */
 type Stub = { create: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn> };
@@ -35,15 +40,21 @@ function unstubWebAuthn() {
   Reflect.deleteProperty(navigator, 'credentials');
 }
 
-/* ── dekoder/pengkode INDEPENDEN untuk kontrak vault_bio_sess (bukan salinan kode komponen) ── */
+/* ── pengkode INDEPENDEN format warisan vault_bio_sess (hanya untuk membuktikan data lama TIDAK dipakai) ── */
 const toB64 = (u8: Uint8Array) => btoa(String.fromCharCode(...u8));
 const xor = (data: Uint8Array, key: string) => {
   const k = new TextEncoder().encode(key);
   return data.map((b, i) => b ^ k[i % k.length]);
 };
 const obf = (text: string, key: string) => toB64(xor(new TextEncoder().encode(text), key));
-const unobf = (b64: string, key: string) =>
-  new TextDecoder().decode(xor(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)), key));
+/** Semua nilai di localStorage + sessionStorage digabung — untuk memastikan master password tidak ada di mana pun. */
+const semuaStorage = () => {
+  const out: string[] = [];
+  for (const st of [localStorage, sessionStorage]) {
+    for (let i = 0; i < st.length; i++) { const k = st.key(i) ?? ''; out.push(`${k}=${st.getItem(k)}`); }
+  }
+  return out.join('\n');
+};
 
 const RAW_ID = new Uint8Array([1, 2, 3, 4]);
 const CRED_ID = toB64(RAW_ID); // 'AQIDBA=='
@@ -67,6 +78,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   sessionStorage.clear();
+  clearBioSessionMemory();
   stub = stubWebAuthn();
 });
 afterEach(() => {
@@ -74,6 +86,7 @@ afterEach(() => {
   unstubWebAuthn();
   localStorage.clear();
   sessionStorage.clear();
+  clearBioSessionMemory();
 });
 
 /* ───────────────────────── tidak didukung ───────────────────────── */
@@ -116,7 +129,7 @@ describe('BiometricHintModal — mode register', () => {
     const d = dlg('Daftarkan Biometrik');
     expect(d).toHaveAttribute('aria-modal', 'true');
     expect(within(d).getByText('Sidik jari / Face ID')).toBeInTheDocument();
-    expect(within(d).getByText(/Sesi biometrik aktif hingga browser\/tab ditutup/)).toBeInTheDocument();
+    expect(within(d).getByText(/Sidik jari aktif selama aplikasi tetap terbuka/)).toBeInTheDocument();
     expect(within(d).queryByText(/tidak dikirim ke server/)).not.toBeInTheDocument(); // v2.1.0: klaim umum dihapus
     expect(within(d).getByRole('button', { name: 'Daftarkan Sidik Jari' })).toBeInTheDocument();
     expect(within(d).getByRole('button', { name: 'Batal' })).toBeInTheDocument();
@@ -142,7 +155,7 @@ describe('BiometricHintModal — mode register', () => {
     await click('Daftarkan Sidik Jari');
     expect(stub.create).not.toHaveBeenCalled();
     expect(localStorage.getItem('vault_bio_cred')).toBeNull();
-    expect(sessionStorage.getItem('vault_ss_mpw')).toBeNull();
+    expect(getBioSession()).toBeNull();
   });
 
   it('opsi yang dikirim ke API (argumen stub): platform authenticator, verifikasi pengguna wajib, challenge 32 byte, ES256 + RS256', async () => {
@@ -183,18 +196,21 @@ describe('BiometricHintModal — mode register', () => {
     expect(screen.getByText('Sidik jari terdaftar!')).toBeInTheDocument();
   });
 
-  it('berhasil (stub): menyimpan credentialId, sesi di sessionStorage, dan sesi cadangan terobfuskasi (XOR credentialId → base64); tombol Selesai menutup', async () => {
+  it('berhasil (stub): menyimpan credentialId; master password HANYA di memori — TIDAK ada di localStorage/sessionStorage mana pun; tombol Selesai menutup', async () => {
     stub.create.mockResolvedValue(credential());
     const onClose = vi.fn();
     render(<BiometricHintModal mode="register" masterPw={MASTER} onClose={onClose} />);
     await click('Daftarkan Sidik Jari');
     expect(screen.getByText('Sidik jari terdaftar!')).toBeInTheDocument();
     expect(localStorage.getItem('vault_bio_cred')).toBe(CRED_ID);
-    expect(sessionStorage.getItem('vault_ss_mpw')).toBe(MASTER);
-    const stored = localStorage.getItem('vault_bio_sess');
-    expect(stored).not.toBeNull();
-    expect(stored).not.toContain(MASTER); // bukan teks polos
-    expect(unobf(stored ?? '', CRED_ID)).toBe(MASTER);
+    expect(getBioSession()).toBe(MASTER);
+    // KEAMANAN (v2.3.1): tidak ada jejak master password di penyimpanan — polos, XOR, maupun base64-nya.
+    expect(localStorage.getItem('vault_bio_sess')).toBeNull();
+    expect(sessionStorage.getItem('vault_ss_mpw')).toBeNull();
+    const dump = semuaStorage();
+    expect(dump).not.toContain(MASTER);
+    expect(dump).not.toContain(obf(MASTER, CRED_ID));
+    expect(dump).not.toContain(toB64(new TextEncoder().encode(MASTER)));
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Selesai' }));
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -215,6 +231,7 @@ describe('BiometricHintModal — mode register', () => {
     expect(localStorage.getItem('vault_bio_cred')).toBeNull();
     expect(localStorage.getItem('vault_bio_sess')).toBeNull();
     expect(sessionStorage.getItem('vault_ss_mpw')).toBeNull();
+    expect(getBioSession()).toBeNull();
   });
 
   it('hasil null dari API (dibatalkan): pesan "Pendaftaran dibatalkan", tidak ada yang tersimpan', async () => {
@@ -248,11 +265,10 @@ describe('BiometricHintModal — mode register', () => {
 
 /* ───────────────────────── mode auth ───────────────────────── */
 describe('BiometricHintModal — mode auth', () => {
-  function withSession(pw = MASTER, opts: { ss?: boolean; ls?: boolean; cred?: boolean } = {}) {
-    const { ss = true, ls = true, cred = true } = opts;
+  function withSession(pw = MASTER, opts: { session?: boolean; cred?: boolean } = {}) {
+    const { session = true, cred = true } = opts;
     if (cred) localStorage.setItem('vault_bio_cred', CRED_ID);
-    if (ss) sessionStorage.setItem('vault_ss_mpw', pw);
-    if (ls) localStorage.setItem('vault_bio_sess', obf(pw, CRED_ID));
+    if (session) setBioSession(pw); // v2.3.1: sesi HANYA di memori
   }
 
   it('mode bawaan = auth: judul "Verifikasi Biometrik"', async () => {
@@ -291,9 +307,8 @@ describe('BiometricHintModal — mode auth', () => {
     expect(Array.from(new Uint8Array(pk.allowCredentials[0].id))).toEqual(Array.from(RAW_ID));
   });
 
-  it('berhasil (stub): "Verifikasi berhasil!", onSuccess(masterPw)+onClose baru setelah 600 ms, sesi cadangan diperbarui', async () => {
+  it('berhasil (stub): "Verifikasi berhasil!", onSuccess(masterPw)+onClose baru setelah 600 ms, dan tidak menulis apa pun ke storage', async () => {
     withSession();
-    localStorage.removeItem('vault_bio_sess'); // buktikan sesi cadangan DITULIS ulang setelah berhasil
     stub.get.mockResolvedValue({});
     const onSuccess = vi.fn();
     const onClose = vi.fn();
@@ -308,7 +323,9 @@ describe('BiometricHintModal — mode auth', () => {
     expect(onSuccess).toHaveBeenCalledTimes(1);
     expect(onSuccess).toHaveBeenCalledWith(MASTER);
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(unobf(localStorage.getItem('vault_bio_sess') ?? '', CRED_ID)).toBe(MASTER);
+    expect(localStorage.getItem('vault_bio_sess')).toBeNull();
+    expect(sessionStorage.getItem('vault_ss_mpw')).toBeNull();
+    expect(semuaStorage()).not.toContain(MASTER);
   });
 
   it('tanpa onSuccess: tetap menutup setelah berhasil (tidak crash)', async () => {
@@ -319,37 +336,6 @@ describe('BiometricHintModal — mode auth', () => {
     await flush();
     act(() => { vi.advanceTimersByTime(600); });
     expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it('sesi hanya ada di penyimpanan cadangan (sessionStorage kosong, mis. tab baru): dipulihkan ke sessionStorage dan auth berjalan', async () => {
-    withSession(MASTER, { ss: false });
-    stub.get.mockResolvedValue({});
-    const onSuccess = vi.fn();
-    render(<BiometricHintModal mode="auth" onSuccess={onSuccess} onClose={() => {}} />);
-    await flush();
-    expect(sessionStorage.getItem('vault_ss_mpw')).toBe(MASTER);
-    act(() => { vi.advanceTimersByTime(600); });
-    expect(onSuccess).toHaveBeenCalledWith(MASTER);
-  });
-
-  it('sesi hanya di sessionStorage (belum ada cadangan di localStorage): auth berjalan dan menulis cadangan', async () => {
-    withSession(MASTER, { ls: false });
-    stub.get.mockResolvedValue({});
-    const onSuccess = vi.fn();
-    render(<BiometricHintModal mode="auth" onSuccess={onSuccess} onClose={() => {}} />);
-    await flush();
-    act(() => { vi.advanceTimersByTime(600); });
-    expect(onSuccess).toHaveBeenCalledWith(MASTER);
-    expect(unobf(localStorage.getItem('vault_bio_sess') ?? '', CRED_ID)).toBe(MASTER);
-  });
-
-  it('sesi dipulihkan dari cadangan ke sessionStorage SEBELUM sensor diminta (tetap ada walau sensor menolak)', async () => {
-    withSession(MASTER, { ss: false });
-    stub.get.mockRejectedValue(domErr('NotAllowedError'));
-    render(<BiometricHintModal mode="auth" onClose={() => {}} />);
-    await flush();
-    expect(screen.getByText('Verifikasi biometrik ditolak atau dibatalkan.')).toBeInTheDocument();
-    expect(sessionStorage.getItem('vault_ss_mpw')).toBe(MASTER);
   });
 
   it('tidak ada sesi sama sekali: pesan "Sesi biometrik belum aktif…", tombol "Masuk dengan PIN / Password" menutup, API TIDAK dipanggil', async () => {
@@ -363,26 +349,22 @@ describe('BiometricHintModal — mode auth', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('sesi cadangan rusak (bukan base64 sah) dianggap tidak ada: tampil "sesi belum aktif", tanpa crash', async () => {
+  it('KEAMANAN: sisa data versi lama (sessionStorage vault_ss_mpw + localStorage vault_bio_sess XOR) TIDAK dipakai — sesi dianggap belum aktif, sensor tidak diminta', async () => {
     localStorage.setItem('vault_bio_cred', CRED_ID);
-    localStorage.setItem('vault_bio_sess', '%%%bukan-base64%%%');
-    render(<BiometricHintModal mode="auth" onClose={() => {}} />);
-    await flush();
-    expect(screen.getByRole('button', { name: 'Masuk dengan PIN / Password' })).toBeInTheDocument();
-    expect(stub.get).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem('vault_ss_mpw')).toBeNull(); // sesi rusak TIDAK dipulihkan sebagai string kosong
-  });
-
-  it('sesi cadangan tanpa credentialId tidak bisa dibuka (kuncinya hilang): sesi belum aktif', async () => {
+    sessionStorage.setItem('vault_ss_mpw', MASTER);
     localStorage.setItem('vault_bio_sess', obf(MASTER, CRED_ID));
-    render(<BiometricHintModal mode="auth" onClose={() => {}} />);
+    const onSuccess = vi.fn();
+    render(<BiometricHintModal mode="auth" onSuccess={onSuccess} onClose={() => {}} />);
     await flush();
     expect(screen.getByRole('button', { name: 'Masuk dengan PIN / Password' })).toBeInTheDocument();
     expect(stub.get).not.toHaveBeenCalled();
+    expect(getBioSession()).toBeNull();
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(onSuccess).not.toHaveBeenCalled();
   });
 
   it('sesi ada tetapi belum ada sidik jari terdaftar: pesan "Belum ada sidik jari terdaftar…", API tidak dipanggil', async () => {
-    withSession(MASTER, { cred: false, ls: false });
+    withSession(MASTER, { cred: false });
     render(<BiometricHintModal mode="auth" onClose={() => {}} />);
     await flush();
     expect(screen.getByText('Belum ada sidik jari terdaftar. Daftarkan di Pengaturan terlebih dahulu.')).toBeInTheDocument();
@@ -417,8 +399,7 @@ describe('BiometricHintModal — mode auth', () => {
   it('sesi hilang SETELAH sensor menyetujui: pesan "Sesi biometrik belum aktif…terlebih dahulu" dan onSuccess tidak dipanggil', async () => {
     withSession();
     stub.get.mockImplementation(async () => {
-      sessionStorage.clear();
-      localStorage.removeItem('vault_bio_sess');
+      clearBioSessionMemory(); // mis. sesi dibersihkan saat sensor menunggu
       return {};
     });
     const onSuccess = vi.fn();
@@ -458,12 +439,14 @@ describe('BiometricHintModal — mode auth', () => {
 
 /* ───────────────────────── clearBioSession ───────────────────────── */
 describe('clearBioSession', () => {
-  it('menghapus sesi (sessionStorage + cadangan) tetapi TIDAK menghapus credentialId maupun flag aktif', () => {
-    sessionStorage.setItem('vault_ss_mpw', MASTER);
-    localStorage.setItem('vault_bio_sess', obf(MASTER, CRED_ID));
+  it('menghapus sesi di memori DAN sisa data versi lama di storage, tetapi TIDAK menghapus credentialId maupun flag aktif', () => {
+    setBioSession(MASTER);
+    sessionStorage.setItem('vault_ss_mpw', MASTER);                 // sisa versi lama
+    localStorage.setItem('vault_bio_sess', obf(MASTER, CRED_ID));   // sisa versi lama
     localStorage.setItem('vault_bio_cred', CRED_ID);
     localStorage.setItem('vault_bio_enabled', 'true');
     clearBioSession();
+    expect(getBioSession()).toBeNull();
     expect(sessionStorage.getItem('vault_ss_mpw')).toBeNull();
     expect(localStorage.getItem('vault_bio_sess')).toBeNull();
     expect(localStorage.getItem('vault_bio_cred')).toBe(CRED_ID);

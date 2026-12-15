@@ -5,6 +5,47 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.3.1 — Keamanan: master password, hash PIN, dan hash recovery tidak lagi bisa dibaca dari penyimpanan (2026-12-15)
+
+**PATCH (keamanan, 3 temuan kritis audit v2.3.0).** Skema `VaultEntry`, kripto (`lib/crypto.ts`), kunci penyimpanan, dan format
+backup `.vault` TIDAK berubah; tanpa dependensi baru. Berkas beku (`lib/storage.ts`, `lib/types.ts`, `lib/crypto.ts`) tidak disentuh.
+Ketiganya berbentuk sama: rahasia yang bisa dibaca dari salinan penyimpanan browser membuat AES-256-GCM tak berarti.
+
+### Diperbaiki
+- **Master password tersimpan di penyimpanan browser.** Setiap pembukaan vault menulisnya polos ke `sessionStorage` (`vault_ss_mpw`), dan
+  bila sidik jari didaftarkan juga ke `localStorage` (`vault_bio_sess`) hanya di-XOR dengan `vault_bio_cred` yang tersimpan persis di
+  sebelahnya. `vault_data` + dua kunci itu = master password = seluruh vault. `lock()` pun tidak menghapusnya, jadi auto-lock memberi rasa
+  aman palsu. **Kini sesi sidik jari hanya di memori halaman** (`lib/bioSession.ts`); tidak ada tulisan master password ke storage mana pun.
+- **Hash PIN (`sha256(pin)`, tanpa salt) di `vault_pin`.** PIN 6 digit pulih dalam 460 ms di satu core CPU (terukur), lalu `encMaster`
+  terbuka. Hash dihapus; PIN kini hanya bisa diuji lewat PBKDF2 + tag GCM. PIN yang salah kini menghasilkan pesan tunggal "PIN salah".
+- **Hash recovery phrase (`recoveryHash`) di `vault_meta`.** SHA-256 polos dari frasa 55 bit = oracle tebakan murah (estimasi kasar: orde
+  hari pada satu GPU). Tidak lagi ditulis; pemulihan hanya memakai dekripsi `encMasterBySeed`. Pesan galat frasa salah kini tunggal:
+  "Recovery phrase salah".
+- **Migrasi otomatis & diam-diam** (`scrubLegacySecrets`, dipanggil saat aplikasi dimuat, sebelum login): membuang `vault_ss_mpw`,
+  `vault_bio_sess`, `hash` di `vault_pin`, dan `recoveryHash` di `vault_meta`. Data lain tidak berubah; PIN dan frasa lama tetap berlaku.
+  `lock()` juga membersihkan sisa itu.
+
+### Perubahan perilaku (disengaja)
+- **Sidik jari tidak lagi bertahan setelah aplikasi ditutup atau dimuat ulang.** Setelahnya masuk sekali dengan PIN/master password, lalu
+  sidik jari aktif lagi. Selama halaman yang sama terbuka, sidik jari masih dapat membuka kembali vault yang terkunci otomatis.
+
+### Batas yang masih ada (jujur)
+- **PIN 6 digit tetap dapat ditebak offline** oleh siapa pun yang menyalin penyimpanan (estimasi kasar: orde menit pada GPU, tidak diukur):
+  `vault_pin` masih membungkus master password dengan PIN. Menghapus hash menutup jalan pintas < 1 detik, bukan keterbatasan 10⁶ kemungkinan.
+  Penutup sebenarnya butuh keputusan produk (PIN hanya per sesi, atau rahasia terikat perangkat) — lihat README → Keamanan.
+
+### Pengujian
+- `lib/__tests__/legacySecrets.test.ts` (baru). 8 mutasi (hash PIN/recovery ditulis lagi, tulis ke sessionStorage/localStorage dari modal, store,
+  dan layar kunci, scrub/lock tidak membersihkan, pesan galat) semuanya terdeteksi.
+- Disesuaikan karena kontraknya memang berubah: `BiometricHintModal.test.tsx`, `LockScreen.test.tsx`, `dataCompat.test.ts` (Kontrak 5:
+  "hash frasa sama dengan v1" → "tidak ada hash"; pembuktian bahwa DATA LAMA tetap terbaca dipertahankan), `AttributionPanel.test.tsx` (versi).
+
+### Belum dikerjakan (temuan audit lain)
+Tombol "Vault baru" menimpa vault; salin dari DetailView tak dibersihkan clipboard; ekspor PDF tanpa enkripsi/konfirmasi; minimal master password
+6 karakter; CSP/header hanya di `vercel.json`; `startsWith` di service worker; recovery phrase gagal bila ada spasi ganda.
+
+---
+
 ## v2.3.0 — Data tak lagi "hilang" di luar form, clipboard otomatis dibersihkan, impor CSV (2026-11-19)
 
 **MINOR (perbaikan + fitur).** Skema `VaultEntry`, kripto, kunci penyimpanan, dan format backup/`.vault` TIDAK berubah; tanpa

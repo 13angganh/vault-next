@@ -6,6 +6,8 @@ import { LoadingScreen } from '@/components/common/LoadingScreen';
 import { LockScreen }    from '@/components/lock/LockScreen';
 import { AppShell }      from '@/components/shell/AppShell';
 import { useAppStore }   from '@/lib/store/appStore';
+import { rememberForBiometric } from '@/lib/bioSession';
+import { scrubLegacySecrets } from '@/lib/vaultService';
 import { DUR, EASE }     from '@/lib/animation';
 import type { UnlockPayload } from '@/lib/vaultService';
 
@@ -20,6 +22,9 @@ export default function Page() {
   const isUnlocked = useAppStore((s) => s.isUnlocked);
 
   useEffect(() => {
+    // v2.3.1: buang rahasia warisan (master password di storage, hash PIN, recoveryHash) pada setiap pemuatan,
+    // sebelum login — pengguna lama terlindungi begitu versi ini terpasang.
+    try { scrubLegacySecrets(); } catch { /* jangan menghalangi aplikasi */ }
     try {
       const shown = sessionStorage.getItem(SPLASH_SHOWN_KEY);
       if (shown) {
@@ -55,7 +60,9 @@ export default function Page() {
     // terenkripsi tidak akan pernah tampil lagi di UI setelah
     // reload/unlock ulang, meski datanya aman di disk.
     store.setCustomNetworks(payload.customNetworks);
-    try { sessionStorage.setItem('vault_ss_mpw', masterPw); } catch {}
+    // v2.3.1: dulu master password ditulis ke sessionStorage di sini (polos, tidak dihapus saat lock). Kini hanya
+    // memori, dan hanya bila sidik jari terdaftar (lib/bioSession.ts).
+    rememberForBiometric(masterPw);
   };
 
   // Sebelum hydration: render div kosong transparan untuk cegah flash konten

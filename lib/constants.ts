@@ -37,10 +37,14 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * multibaris/emoji/aksara non-Latin, clipboard dibersihkan otomatis untuk data rahasia, tombol Pasang aplikasi, alias &
  * saran logo, dan impor CSV. Skema VaultEntry, kripto, kunci penyimpanan, dan format backup TIDAK berubah.
  *
+ * 2.3.1 = PATCH (keamanan, 3 temuan kritis audit v2.3.0): master password tidak lagi ditulis ke sessionStorage/localStorage
+ * (sesi sidik jari hanya di memori), hash PIN (sha256) dan hash recovery phrase dihapus dari penyimpanan, dan sisa rahasia
+ * lama dibersihkan otomatis saat aplikasi dimuat. Skema VaultEntry, kripto, kunci penyimpanan, dan format backup TIDAK berubah.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.3.1';
 
 /** Auto-lock default timeout (menit) */
 export const AUTO_LOCK_DEFAULT_MIN = 5;

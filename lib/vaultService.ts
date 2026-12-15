@@ -9,8 +9,9 @@
  * - Seed phrase login langsung (bukan hanya reset)
  */
 
-import { encrypt, decrypt, decryptLegacy, sha256, hashStr } from '@/lib/crypto';
+import { encrypt, decrypt, decryptLegacy } from '@/lib/crypto';
 import { clearPinLength } from '@/lib/pinLength';
+import { purgeLegacySessionSecrets } from '@/lib/bioSession';
 import {
   lsGet, lsSet, lsRemove, lsGetJson, lsSetJson,
   saveVaultData, loadVaultData, hasVaultData,
@@ -44,8 +45,13 @@ export interface SetupPayload {
 }
 
 interface PinStorage {
-  hash:         string;   // sha256(pin)
   encMaster:    string;   // encrypt(masterPw, pin) — untuk standalone PIN unlock
+  /**
+   * DEPRECATED (v2.3.1) — JANGAN ditulis lagi. Versi lama menyimpan sha256(pin) tanpa salt di sini: itu "oracle"
+   * yang membuat PIN 6 digit pulih dalam < 1 detik tanpa PBKDF2, setelah itu encMaster terbuka. Hanya dibaca untuk
+   * dibuang (verifyPinAndGetMaster / scrubLegacySecrets).
+   */
+  hash?:        string;
 }
 
 // ─── Util: normalisasi VaultMeta dari backup lama ────────────────────────────
@@ -54,7 +60,9 @@ interface PinStorage {
 function normalizeMeta(raw: Partial<VaultMeta>): VaultMeta {
   return {
     hint:            raw.hint            ?? '',
-    recoveryHash:    raw.recoveryHash    ?? '',
+    // v2.3.1: TIDAK dibawa lagi. Hash frasa (SHA-256 tanpa salt) adalah oracle tebakan murah; tag GCM pada
+    // encMasterBySeed sudah cukup untuk memverifikasi frasa. Field dipertahankan di tipe demi kompatibilitas skema.
+    recoveryHash:    '',
     recovery:        raw.recovery        ?? '',
     encMasterBySeed: raw.encMasterBySeed ?? '',
   };
@@ -67,7 +75,7 @@ export async function setupVault(payload: SetupPayload): Promise<void> {
 
   const meta: VaultMeta = {
     hint,
-    recoveryHash:    recoveryPhrase ? await hashStr(recoveryPhrase.trim().toLowerCase()) : '',
+    recoveryHash:    '', // v2.3.1: tidak lagi menyimpan hash frasa (lihat normalizeMeta)
     recovery:        '',
     encMasterBySeed: recoveryPhrase
       ? await encrypt(masterPw, recoveryPhrase.trim().toLowerCase())
@@ -152,13 +160,15 @@ export async function saveVault(
 // ─── PIN ──────────────────────────────────────────────────────────────────────
 
 /**
- * Setup PIN — simpan hash + encMasterByPin agar PIN bisa standalone unlock vault.
+ * Setup PIN — simpan encMaster (master password dienkripsi dengan PIN) agar PIN bisa standalone unlock vault.
+ * v2.3.1: TANPA hash PIN. PIN 6 digit tetap hanya ~20 bit: siapa pun yang menyalin penyimpanan perangkat masih bisa
+ * menebaknya offline lewat PBKDF2 (orde menit pada GPU) — batas ini inheren, bukan bug; lihat README "Keamanan".
  * masterPw wajib diberikan saat setup/ganti PIN.
  */
 export async function setupPin(pin: string, masterPw: string): Promise<void> {
-  const hash      = await sha256(pin);
+  // v2.3.1: tanpa hash PIN — satu-satunya pemeriksa PIN adalah dekripsi encMaster (tag GCM).
   const encMaster = await encrypt(masterPw, pin);
-  const stored: PinStorage = { hash, encMaster };
+  const stored: PinStorage = { encMaster };
   lsSet(LS_PIN, JSON.stringify(stored));
 }
 
@@ -178,15 +188,24 @@ export async function verifyPinAndGetMaster(pin: string): Promise<string> {
     // Format lama (hanya hash string) — PIN tidak bisa standalone unlock
     throw new Error('Format PIN lama, setup ulang PIN dari Pengaturan');
   }
-
-  const hash = await sha256(pin);
-  if (hash !== stored.hash) throw new Error('PIN salah');
-
-  try {
-    return await decrypt(stored.encMaster, pin);
-  } catch {
-    throw new Error('Gagal mendekripsi dengan PIN ini');
+  if (!stored || typeof stored !== 'object' || typeof stored.encMaster !== 'string' || !stored.encMaster) {
+    throw new Error('Format PIN lama, setup ulang PIN dari Pengaturan');
   }
+
+  // v2.3.1: PIN diperiksa HANYA lewat dekripsi (PBKDF2 + tag GCM). Dulu sha256(pin) dibandingkan lebih dulu —
+  // jalan pintas yang juga menjadi oracle bagi siapa pun yang membaca localStorage.
+  let master: string;
+  try {
+    master = await decrypt(stored.encMaster, pin);
+  } catch {
+    throw new Error('PIN salah');
+  }
+
+  // Migrasi diam-diam: buang hash PIN warisan setelah PIN terbukti benar (data lain tidak berubah).
+  if ('hash' in stored) {
+    try { lsSet(LS_PIN, JSON.stringify({ encMaster: stored.encMaster } satisfies PinStorage)); } catch { /* abaikan */ }
+  }
+  return master;
 }
 
 /** Verifikasi PIN — return boolean (untuk settings panel) */
@@ -232,18 +251,13 @@ export async function recoverMasterPw(recoveryPhrase: string): Promise<string> {
 
   const normalized = recoveryPhrase.trim().toLowerCase();
 
-  // Verifikasi hash dulu
-  if (raw.recoveryHash) {
-    const hash = await hashStr(normalized);
-    if (hash !== raw.recoveryHash) {
-      throw new Error('Recovery phrase salah');
-    }
-  }
-
+  // v2.3.1: TIDAK ada pra-pemeriksaan hash. Frasa hanya 55 bit; hash SHA-256 polos di localStorage membuatnya bisa
+  // ditebak dengan kecepatan hash biasa. Kini tebakan wajib melewati PBKDF2 (~700 ribu iterasi) per percobaan, dan
+  // tag GCM yang memutuskan benar/salah. Data lama yang masih membawa recoveryHash tetap bisa dipulihkan.
   try {
     return await decrypt(raw.encMasterBySeed, normalized);
   } catch {
-    throw new Error('Gagal mendekripsi — recovery phrase tidak cocok');
+    throw new Error('Recovery phrase salah');
   }
 }
 
@@ -325,6 +339,37 @@ export async function importBackup(
     defaultCatFieldOverrides: data.defaultCatFieldOverrides ?? {},
     customNetworks: data.customNetworks ?? [],
   };
+}
+
+// ─── Pembersihan rahasia warisan (v2.3.1) ─────────────────────────────────────
+
+/**
+ * Membuang rahasia yang ditulis versi lama dan kini terbukti berbahaya, TANPA perlu membuka vault:
+ *  1. master password di sessionStorage `vault_ss_mpw` dan localStorage `vault_bio_sess`;
+ *  2. `hash` (sha256 PIN) di `vault_pin` — encMaster tetap utuh, PIN lama tetap berlaku;
+ *  3. `recoveryHash` di `vault_meta` — encMasterBySeed tetap utuh, frasa lama tetap berlaku.
+ * Idempoten dan tidak melempar galat. Dipanggil saat aplikasi dimuat (app/page.tsx), sehingga pengguna lama
+ * terlindungi pada pembukaan pertama setelah pembaruan, bahkan sebelum login.
+ */
+export function scrubLegacySecrets(): void {
+  purgeLegacySessionSecrets();
+
+  try {
+    const rawPin = lsGet(LS_PIN);
+    if (rawPin) {
+      const pin = JSON.parse(rawPin) as Partial<PinStorage> | null;
+      if (pin && typeof pin === 'object' && 'hash' in pin && typeof pin.encMaster === 'string' && pin.encMaster) {
+        lsSet(LS_PIN, JSON.stringify({ encMaster: pin.encMaster } satisfies PinStorage));
+      }
+    }
+  } catch { /* format lama / kuota — biarkan apa adanya */ }
+
+  try {
+    const meta = lsGetJson<VaultMeta | null>(LS_META, null);
+    if (meta && typeof meta === 'object' && meta.recoveryHash) {
+      lsSetJson(LS_META, { ...meta, recoveryHash: '' });
+    }
+  } catch { /* abaikan */ }
 }
 
 // ─── Util ─────────────────────────────────────────────────────────────────────

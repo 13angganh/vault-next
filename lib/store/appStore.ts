@@ -11,6 +11,7 @@ import {
   LS_AUTOLOCK, LS_AUTOSAVE, LS_BKPIVL, LS_CATS, LS_NETWORKS, LS_BIO_ENABLED, LS_BIO_CRED_ID,
   LS_PIN_ATTEMPTS, LS_PIN_LOCKED_UNTIL,
 } from '@/lib/storage';
+import { purgeLegacySessionSecrets } from '@/lib/bioSession';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -189,24 +190,28 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
-  lock: () => set({
-    isUnlocked: false,
-    masterPw: '',
-    vault: [],
-    recycleBin: [],
-    vaultMeta: null,
-    lockedIds: [],
-    lockedCatIds: [],
-    defaultCatFieldOverrides: {},
-    expandedIds: [],
-    selectedIds: [],
-    pwVisible: {},
-    seedVisible: {},
-    pinBuffer: '',
-    currentFilter: 'all',
-    sortBy: 'default',
-    searchQuery: '',
-  }),
+  lock: () => {
+    // v2.3.1: pastikan tidak ada sisa master password di storage (versi lama menulisnya dan tidak pernah menghapus)
+    purgeLegacySessionSecrets();
+    set({
+      isUnlocked: false,
+      masterPw: '',
+      vault: [],
+      recycleBin: [],
+      vaultMeta: null,
+      lockedIds: [],
+      lockedCatIds: [],
+      defaultCatFieldOverrides: {},
+      expandedIds: [],
+      selectedIds: [],
+      pwVisible: {},
+      seedVisible: {},
+      pinBuffer: '',
+      currentFilter: 'all',
+      sortBy: 'default',
+      searchQuery: '',
+    });
+  },
 
   setMasterPw: (pw) => set({ masterPw: pw }),
 

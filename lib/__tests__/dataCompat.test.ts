@@ -269,8 +269,8 @@ describe('Kontrak 4 — vault pengguna lama (localStorage hasil v1.11.0) tetap t
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-describe('Kontrak 5 — vault BARU (frasa 5 kata otomatis) memakai skema hash/enkripsi yang SAMA', () => {
-  it('frasa otomatis: 5 kata huruf kecil; hash recovery = hashStr(trim+lowercase) seperti v1; pulih meski huruf berbeda', async () => {
+describe('Kontrak 5 — vault BARU (frasa 5 kata otomatis): enkripsi sama, TANPA hash frasa (v2.3.1)', () => {
+  it('frasa otomatis: 5 kata huruf kecil; pulih meski huruf berbeda; recoveryHash TIDAK disimpan', async () => {
     const phrase = generateRecoveryPhrase();
     expect(RECOVERY_WORD_COUNT).toBe(5);
     expect(phrase.split(' ')).toHaveLength(5);
@@ -278,24 +278,25 @@ describe('Kontrak 5 — vault BARU (frasa 5 kata otomatis) memakai skema hash/en
 
     await setupVault({ masterPw: 'Pw-Baru-V2!', hint: 'h', recoveryPhrase: phrase });
     const meta = metaRaw();
-    expect(meta.recoveryHash).toBe(await hashStr(phrase.trim().toLowerCase()));
+    // KEAMANAN: SHA-256 polos dari frasa 55-bit di localStorage = oracle tebakan murah. Tidak boleh ada lagi.
+    expect(meta.recoveryHash).toBe('');
+    expect(JSON.stringify(Object.values(localStorage))).not.toContain(await hashStr(phrase.trim().toLowerCase()));
+    expect(meta.encMasterBySeed).not.toBe('');
     expect(await recoverMasterPw(`  ${phrase.toUpperCase()}  `)).toBe('Pw-Baru-V2!');
+    await expect(recoverMasterPw('bukan frasa yang benar sama sekali')).rejects.toThrow(/Recovery phrase salah/);
   }, 60000);
 
-  it('skema hash identik dengan v1.11.0: hash frasa lama di snapshot v1 = hashStr(frasa ternormalisasi) di v2', async () => {
+  it('skema hash lama di snapshot v1 = hashStr(frasa ternormalisasi) — dipertahankan sebagai bukti kompatibilitas DATA LAMA (dibaca, tidak lagi ditulis)', async () => {
     const metaV1 = JSON.parse(SNAP.localStorage['vault_meta']);
     expect(metaV1.recoveryHash).toBe(await hashStr(SNAP.phrase.trim().toLowerCase()));
   });
 
-  it('setupVault v2 dengan frasa yang SAMA (huruf campur + spasi tepi) menghasilkan recoveryHash PERSIS sama dengan yang dibuat v1.11.0', async () => {
-    // Frasa 5 kata otomatis sudah huruf kecil, sehingga normalisasi tidak terlihat di sana.
-    // Tes ini memaksa jalur normalisasi (trim + lowercase) di setupVault ikut diuji.
+  it('setupVault v2 dengan frasa yang SAMA (huruf campur + spasi tepi): tanpa recoveryHash, bentuk meta sama, enkripsi master-by-seed bisa dibuka dengan frasa ternormalisasi seperti v1', async () => {
     const metaV1 = JSON.parse(SNAP.localStorage['vault_meta']);
     await setupVault({ masterPw: SNAP.masterPw, hint: SNAP.hint, recoveryPhrase: SNAP.phrase });
     const metaV2 = metaRaw();
-    expect(metaV2.recoveryHash).toBe(metaV1.recoveryHash);
+    expect(metaV2.recoveryHash).toBe('');
     expect(Object.keys(metaV2).sort()).toEqual(Object.keys(metaV1).sort());
-    // dan enkripsi master-by-seed buatan v2 bisa dibuka dengan frasa ternormalisasi, seperti v1
     expect(await recoverMasterPw(SNAP.phrase.trim().toLowerCase())).toBe(SNAP.masterPw);
   }, 60000);
 });

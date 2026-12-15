@@ -11,16 +11,17 @@
  *  1. Register: WebAuthn navigator.credentials.create() → simpan credentialId
  *  2. Auth: WebAuthn navigator.credentials.get() → onSuccess(masterPw dari storage)
  *
- * Session storage strategy (Fix Bug Biometrik):
- *  - Primary: sessionStorage (terhapus saat tab ditutup)
- *  - Fallback: localStorage dengan XOR obfuscation pakai credentialId sebagai key
- *    Ini BUKAN enkripsi kuat — hanya obfuscation agar tidak plaintext di LS.
- *    Master pw tetap aman karena vault utama dienkripsi AES-256-GCM.
- *    Fallback ini hanya aktif selama biometrik aktif dan credentialId ada.
+ * Penyimpanan sesi (v2.3.1 — perbaikan keamanan kritis):
+ *  - Master password untuk sidik jari HANYA di memori halaman (lib/bioSession.ts). TIDAK ada lagi sessionStorage
+ *    maupun localStorage `vault_bio_sess` (XOR dengan credentialId) — versi lama membuat master password dapat
+ *    dipulihkan siapa pun yang membaca penyimpanan browser, karena kuncinya tersimpan persis di sebelahnya.
+ *  - Akibatnya sidik jari aktif setelah masuk sekali (PIN/password) dan berlaku selama halaman/PWA tidak ditutup
+ *    atau dimuat ulang. Setelahnya pengguna masuk dengan PIN atau master password lagi.
  */
 
 import { useState, useEffect } from 'react';
-import { lsGet, lsSet, lsRemove, LS_BIO_CRED_ID, LS_BIO_SESSION } from '@/lib/storage';
+import { lsGet, lsSet, LS_BIO_CRED_ID } from '@/lib/storage';
+import { setBioSession, getBioSession, clearBioSessionMemory, purgeLegacySessionSecrets } from '@/lib/bioSession';
 import { Button } from '@/components/ui/primitives';
 import { X, Fingerprint, CheckCircle2, AlertCircle, Loader2, Shield } from 'lucide-react';
 
@@ -28,66 +29,13 @@ import { X, Fingerprint, CheckCircle2, AlertCircle, Loader2, Shield } from 'luci
 const RP_NAME    = 'Aurum Vault';
 const USER_NAME  = 'vault-user';
 const USER_ID    = new TextEncoder().encode('vault-next-user-001');
-const SS_KEY     = 'vault_ss_mpw';
 
-/* ── Session helpers (dual storage) ── */
+/* ── Sesi biometrik (hanya memori) ── */
 
-/** XOR-obfuscate string menggunakan key (credentialId). Bukan enkripsi — hanya obfuscation. */
-function xorObfuscate(text: string, key: string): string {
-  const textBytes = new TextEncoder().encode(text);
-  const keyBytes  = new TextEncoder().encode(key);
-  const out = new Uint8Array(textBytes.length);
-  for (let i = 0; i < textBytes.length; i++) {
-    out[i] = textBytes[i] ^ keyBytes[i % keyBytes.length];
-  }
-  return bufToB64(out.buffer);
-}
-
-function xorDeobfuscate(b64: string, key: string): string {
-  try {
-    const bytes   = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-    const keyBytes = new TextEncoder().encode(key);
-    const out = new Uint8Array(bytes.length);
-    for (let i = 0; i < bytes.length; i++) {
-      out[i] = bytes[i] ^ keyBytes[i % keyBytes.length];
-    }
-    return new TextDecoder().decode(out);
-  } catch {
-    return '';
-  }
-}
-
-/** Simpan master pw ke sessionStorage (primary) + localStorage fallback */
-function saveBioSession(masterPw: string): void {
-  sessionStorage.setItem(SS_KEY, masterPw);
-  const credId = lsGet(LS_BIO_CRED_ID);
-  if (credId) {
-    lsSet(LS_BIO_SESSION, xorObfuscate(masterPw, credId));
-  }
-}
-
-/** Ambil master pw dari sessionStorage, fallback ke localStorage */
-function loadBioSession(): string | null {
-  // Cek sessionStorage dulu
-  const ss = sessionStorage.getItem(SS_KEY);
-  if (ss) return ss;
-  // Fallback: ambil dari localStorage dan restore ke sessionStorage
-  const credId = lsGet(LS_BIO_CRED_ID);
-  if (!credId) return null;
-  const raw = lsGet(LS_BIO_SESSION);
-  if (!raw) return null;
-  const recovered = xorDeobfuscate(raw, credId);
-  if (recovered) {
-    sessionStorage.setItem(SS_KEY, recovered); // restore ke SS
-    return recovered;
-  }
-  return null;
-}
-
-/** Hapus semua session data biometrik (dipanggil saat hapus biometrik di pengaturan) */
+/** Hapus sesi biometrik: memori + sisa data versi lama di penyimpanan (dipanggil saat sidik jari dihapus di Pengaturan). */
 export function clearBioSession(): void {
-  sessionStorage.removeItem(SS_KEY);
-  lsRemove(LS_BIO_SESSION);
+  clearBioSessionMemory();
+  purgeLegacySessionSecrets();
 }
 
 /* ── Helpers ── */
@@ -137,7 +85,7 @@ export function BiometricHintModal({
   useEffect(() => {
     if (mode !== 'auth' || !supported) return;
     // Cek session (primary SS + fallback LS)
-    const hasSS = !!loadBioSession();
+    const hasSS = !!getBioSession();
     if (!hasSS) {
       setErrMsg('Sesi biometrik belum aktif. Masuk sekali dengan PIN atau master password — sidik jari aktif kembali setelahnya.');
       setStep('session_expired');
@@ -176,7 +124,7 @@ export function BiometricHintModal({
 
       const credId = bufToB64(credential.rawId);
       lsSet(LS_BIO_CRED_ID, credId);
-      saveBioSession(masterPw); // simpan ke dual storage
+      setBioSession(masterPw); // hanya di memori (v2.3.1)
 
       setStep('success');
     } catch (err: unknown) {
@@ -212,14 +160,11 @@ export function BiometricHintModal({
 
       if (!assertion) throw new Error('Verifikasi dibatalkan.');
 
-      /* Ambil master pw dari dual storage */
-      const pw = loadBioSession();
+      /* Ambil master pw dari memori (hilang bila halaman dimuat ulang) */
+      const pw = getBioSession();
       if (!pw) {
         throw new Error('session_expired');
       }
-
-      // Refresh session setelah auth berhasil
-      saveBioSession(pw);
 
       setStep('success');
       setTimeout(() => {
@@ -291,7 +236,7 @@ export function BiometricHintModal({
           <div className="bio-modal__body">
             <div className="bio-modal__notice bio-modal__notice--teal">
               <Shield size={16} className="bio-modal__notice-icon" />
-              Sesi biometrik aktif hingga browser/tab ditutup.
+              Sidik jari aktif selama aplikasi tetap terbuka. Setelah ditutup atau dimuat ulang, masuk dulu dengan PIN atau master password.
             </div>
             <Button variant="gold" full onClick={handleRegister}>
               <Fingerprint size={18} /> Daftarkan Sidik Jari

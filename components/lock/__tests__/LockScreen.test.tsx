@@ -162,18 +162,19 @@ describe('LockScreen — PIN tetap 6 digit', () => {
 });
 
 describe('LockScreen — PIN benar dan salah', () => {
-  it('PIN benar: unlockVault(masterPw) lalu onUnlocked(payload, masterPw); master disimpan di sessionStorage', async () => {
+  it('PIN benar: unlockVault(masterPw) lalu onUnlocked(payload, masterPw); master TIDAK ditulis ke storage mana pun (v2.3.1)', async () => {
     atur({ pin: true });
     m.verifyPinAndGetMaster.mockResolvedValue('master-uji');
     const { onUnlocked } = tampil();
     ketik('123456');
     await waitFor(() => expect(onUnlocked).toHaveBeenCalledWith(PAYLOAD, 'master-uji'));
     expect(m.unlockVault).toHaveBeenCalledWith('master-uji');
-    expect(sessionStorage.getItem('vault_ss_mpw')).toBe('master-uji');
+    expect(sessionStorage.getItem('vault_ss_mpw')).toBeNull();
+    expect(localStorage.getItem('vault_bio_sess')).toBeNull();
     expect(useAppStore.getState().pinBuffer).toBe('');
   });
 
-  it('bila ada kredensial biometrik: sesi biometrik (vault_bio_sess) menyimpan master ter-XOR dengan id kredensial, dapat dipulihkan', async () => {
+  it('KEAMANAN (v2.3.1): bahkan bila ada kredensial biometrik, master password TIDAK ditulis ke storage (tidak polos, tidak XOR, tidak base64)', async () => {
     atur({ pin: true });
     localStorage.setItem('vault_bio_cred', 'cred-abc');
     m.verifyPinAndGetMaster.mockResolvedValue('master-uji');
@@ -181,12 +182,13 @@ describe('LockScreen — PIN benar dan salah', () => {
     ketik('123456');
     await waitFor(() => expect(onUnlocked).toHaveBeenCalled());
 
-    const tersimpan = localStorage.getItem('vault_bio_sess');
-    expect(tersimpan).toBeTruthy();
-    const out = Uint8Array.from(atob(tersimpan ?? ''), (c) => c.charCodeAt(0));
-    const kunci = new TextEncoder().encode('cred-abc');
-    const asli = new TextDecoder().decode(out.map((b, i) => b ^ kunci[i % kunci.length]));
-    expect(asli).toBe('master-uji');
+    expect(localStorage.getItem('vault_bio_sess')).toBeNull();
+    expect(sessionStorage.getItem('vault_ss_mpw')).toBeNull();
+    const semua: string[] = [];
+    for (const st of [localStorage, sessionStorage]) for (let i = 0; i < st.length; i++) semua.push(`${st.key(i)}=${st.getItem(st.key(i) ?? '')}`);
+    const dump = semua.join('\n');
+    expect(dump).not.toContain('master-uji');
+    expect(dump).not.toContain(btoa('master-uji'));
   });
 
   it('PIN salah: pesan "4 percobaan tersisa", percobaan bertambah dan tersimpan di vault_pin_attempts, buffer dikosongkan', async () => {
@@ -280,14 +282,14 @@ describe('LockScreen — master password', () => {
     expect(m.unlockVault).not.toHaveBeenCalled();
   });
 
-  it('password benar: dikirim APA ADANYA (tanpa trim), onUnlocked dipanggil, sessionStorage terisi', async () => {
+  it('password benar: dikirim APA ADANYA (tanpa trim), onUnlocked dipanggil, sessionStorage TIDAK terisi (v2.3.1)', async () => {
     atur();
     const { onUnlocked } = tampil();
     fireEvent.change(screen.getByPlaceholderText('Masukkan master password…'), { target: { value: ' sandi dengan spasi ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Buka Vault' }));
     await waitFor(() => expect(onUnlocked).toHaveBeenCalledWith(PAYLOAD, ' sandi dengan spasi '));
     expect(m.unlockVault).toHaveBeenCalledWith(' sandi dengan spasi ');
-    expect(sessionStorage.getItem('vault_ss_mpw')).toBe(' sandi dengan spasi ');
+    expect(sessionStorage.getItem('vault_ss_mpw')).toBeNull();
   });
 
   it('Enter di kolom password mengirim; saat memproses tombol menampilkan "Membuka…" dan nonaktif', async () => {

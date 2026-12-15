@@ -161,10 +161,10 @@ Setiap folder fitur punya `__tests__/` di sebelahnya.
 
 | Kunci | Isi |
 |---|---|
-| `vault_data`, `vault_meta` | Data terenkripsi; metadata (hint, hash recovery, dll) |
-| `vault_pin`, `vault_pin_skip`, `vault_pin_attempts`, `vault_pin_locked_until` | PIN dan lockout |
-| `vault_bio_enabled`, `vault_bio_cred`, `vault_bio_sess` | Biometrik (WebAuthn) |
-| `vault_ss_mpw` (**sessionStorage**) | Master password sesi |
+| `vault_data`, `vault_meta` | Data terenkripsi; metadata (hint, `encMasterBySeed`; `recoveryHash` kini selalu kosong sejak v2.3.1) |
+| `vault_pin`, `vault_pin_skip`, `vault_pin_attempts`, `vault_pin_locked_until` | PIN (`{encMaster}` saja sejak v2.3.1, tanpa hash) dan lockout |
+| `vault_bio_enabled`, `vault_bio_cred` | Biometrik (WebAuthn): flag aktif dan credentialId |
+| ~~`vault_bio_sess`~~, ~~`vault_ss_mpw`~~ (**sessionStorage**) | **DEPRECATED sejak v2.3.1, tidak pernah ditulis lagi** — dulu menyimpan master password. Sisa data lama dihapus otomatis saat aplikasi dimuat dan saat vault dikunci |
 | `vault_theme`, `vault_autolock`, `vault_autosave` | Preferensi |
 | `vault_cats`, `vault_networks` | Kategori dan jaringan kustom |
 | `vault_bkp_ts`, `vault_bkp_data`, `vault_bkp_ivl`, `vault_bkp_dism` | Pengingat dan cache backup |
@@ -183,7 +183,7 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 | PIN 6 digit (tetap) | Login cepat, masuk otomatis di digit ke-6; lockout setelah salah berulang. PIN lama buatan v1 yang bukan 6 digit: masuk lewat Master Password, lalu atur PIN baru di Pengaturan |
 | Master Password | Fallback login jika PIN tidak tersedia |
 | Recovery Phrase | 5 kata acak otomatis saat membuat vault; vault lama (frasa diketik manual) tetap bisa dipulihkan |
-| Biometrik (WebAuthn) | Fingerprint / Face ID via platform authenticator |
+| Biometrik (WebAuthn) | Fingerprint / Face ID via platform authenticator. Sejak v2.3.1 aktif selama aplikasi tetap terbuka; setelah ditutup/dimuat ulang masuk dulu dengan PIN atau master password |
 | Auto-lock | Timer kunci otomatis (pilihan durasi di Pengaturan) |
 | Lock per-entri | Entri dikunci individual dengan PIN |
 | Kategori | Pemilih kategori lewat sheet vertikal; kategori kustom (ikon + warna) |
@@ -204,20 +204,26 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 - **Enkripsi data:** AES-256-GCM; kunci diturunkan dari master password dengan PBKDF2 dua lapis (SHA-256 600k
   + SHA-512 100k), salt acak per enkripsi. Semua di perangkat; tidak ada server.
 - **Recovery phrase = 5 kata dari 2048 = 55 bit entropi** (5 × log₂ 2048 = 55; ≈ 3,6 × 10¹⁶ kemungkinan).
-  Keputusan desain (D4): panjang 5 kata dipertahankan. Frasa dipakai untuk (a) `recoveryHash` dan
-  (b) `encMasterBySeed` (master password dienkripsi dengan frasa), keduanya di `vault_meta`.
-- **Batas yang diketahui (dibaca dari kode, estimasi kasar; TIDAK diukur):** `recoveryHash` adalah SHA-256
-  polos tanpa salt dan tanpa iterasi (`lib/crypto.ts`, BEKU). Karena itu pihak yang berhasil menyalin isi
-  penyimpanan browser perangkat (malware, profil browser bersama, akses fisik tanpa enkripsi disk) dapat
-  menguji tebakan frasa pada kecepatan hash biasa, jauh lebih murah daripada menebak master password lewat
-  PBKDF2. Dengan orde 10¹⁰–10¹¹ hash/detik pada GPU kelas atas, ruang 55 bit setara orde hari sampai minggu
-  per GPU. Artinya kekuatan vault terhadap penyerang yang memegang penyimpanan perangkat dibatasi oleh
-  recovery phrase, bukan hanya master password. Skema ini sama dengan v1.11.0 (frasa lama diketik manual, bisa
-  lebih lemah); v2 tidak mengubah perilaku recovery.
-- **Mitigasi bagi pengguna:** jaga perangkat (enkripsi disk, kunci layar, tanpa malware), simpan frasa 5 kata
-  di tempat aman terpisah dari perangkat, jangan difoto atau dibagikan.
-- **Usulan penguatan (belum dikerjakan, perlu keputusan karena menyentuh file BEKU dan migrasi):** simpan hash
-  recovery dengan KDF lambat, atau tambah jumlah kata. Lihat LAPORAN Tahap 5 (USULAN U31).
+  Keputusan desain (D4): panjang 5 kata dipertahankan. Frasa HANYA dipakai untuk `encMasterBySeed` (master
+  password dienkripsi dengan frasa, di `vault_meta`). **Sejak v2.3.1 tidak ada lagi hash frasa** (`recoveryHash`
+  kosong): sebelumnya SHA-256 polos tanpa salt di localStorage memungkinkan tebakan frasa pada kecepatan hash biasa
+  (orde hari per GPU), kini setiap tebakan wajib melewati PBKDF2 (~700 ribu iterasi; estimasi kasar orde ratusan
+  ribu tahun-GPU untuk 2⁵⁵ kemungkinan). Data lama dibersihkan otomatis saat aplikasi dimuat; frasa lama tetap berlaku.
+- **Master password tidak pernah ditulis ke penyimpanan (v2.3.1).** Versi ≤ 2.3.0 menyimpannya di sessionStorage
+  (polos, tidak dihapus saat kunci) dan, bila sidik jari didaftarkan, di localStorage `vault_bio_sess` hanya di-XOR dengan
+  `vault_bio_cred` yang tersimpan persis di sebelahnya — siapa pun yang membaca penyimpanan browser mendapat kunci
+  vault. Kini sesi sidik jari hanya di memori halaman (`lib/bioSession.ts`). Verifikasi WebAuthn tetap hanya
+  penghalang tampilan (hasil assertion tidak dipakai untuk menurunkan kunci).
+- **PIN 6 digit — batas yang TETAP ADA (v2.3.1):** hash PIN (`sha256`, dulu memulihkan PIN dalam < 1 detik) sudah
+  dihapus, tetapi `vault_pin` masih berisi master password terenkripsi PIN. Penyerang yang menyalin penyimpanan dapat
+  mencoba semua 10⁶ PIN offline; tiap tebakan ~700 ribu iterasi PBKDF2 → estimasi kasar orde menit pada GPU (TIDAK
+  diukur). Ini keterbatasan matematis PIN 6 digit, bukan bug. Menutupnya butuh keputusan produk: PIN hanya berlaku
+  selama sesi (seperti sidik jari; setelah restart wajib master password) atau rahasia terikat perangkat/WebAuthn PRF.
+  Lockout 5× hanya di UI (localStorage) dan tidak menghalangi serangan offline.
+- **Mitigasi bagi pengguna:** jaga perangkat (enkripsi disk, kunci layar, tanpa malware), pakai master password
+  panjang dan unik, simpan frasa 5 kata di tempat aman terpisah dari perangkat, jangan difoto atau dibagikan.
+- Temuan keamanan lain dari audit v2.3.0 (tombol "Vault baru" yang menimpa vault, clipboard di DetailView, ekspor PDF
+  tanpa enkripsi, minimal master password 6 karakter, CSP/header, service worker) belum dikerjakan; lihat CHANGELOG.
 
 ---
 

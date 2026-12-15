@@ -12,7 +12,7 @@ import { PIN_LENGTH } from '@/lib/pinLength';
 import { RecoveryPanel }      from './RecoveryPanel';
 import { SetupFlow }          from './SetupFlow';
 import { BiometricHintModal } from './BiometricHintModal';
-import { lsGet, lsSet, LS_BIO_CRED_ID, LS_BIO_SESSION } from '@/lib/storage';
+import { lsGet, LS_BIO_CRED_ID } from '@/lib/storage';
 import { useAppStore } from '@/lib/store/appStore';
 import {
   unlockVault, setupVault, verifyPinAndGetMaster,
@@ -87,20 +87,8 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
     setLoading(true); setError('');
     try {
       const payload = await unlockVault(masterPw);
-      // Simpan ke sessionStorage + LS fallback agar sidik jari tetap bekerja setelah background
-      sessionStorage.setItem('vault_ss_mpw', masterPw);
-      const credId = lsGet(LS_BIO_CRED_ID);
-      if (credId) {
-        // XOR obfuscate sederhana pakai credId sebagai key
-        const textBytes = new TextEncoder().encode(masterPw);
-        const keyBytes  = new TextEncoder().encode(credId);
-        const out = new Uint8Array(textBytes.length);
-        for (let i = 0; i < textBytes.length; i++) out[i] = textBytes[i] ^ keyBytes[i % keyBytes.length];
-        // Chunked, bukan spread sekaligus — hindari stack overflow untuk passphrase panjang
-        let outBinary = '';
-        for (let i = 0; i < out.length; i += 0x8000) outBinary += String.fromCharCode(...out.subarray(i, i + 0x8000));
-        lsSet(LS_BIO_SESSION, btoa(outBinary));
-      }
+      // v2.3.1: master password TIDAK ditulis ke penyimpanan apa pun. Cache sesi sidik jari (hanya memori) diisi
+      // oleh app/page.tsx (handleUnlocked) untuk SEMUA jalur masuk lewat rememberForBiometric().
       onUnlocked(payload, masterPw);
     } catch (e) {
       setError((e as Error).message ?? 'Password salah');
