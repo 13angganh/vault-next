@@ -17,13 +17,35 @@ const STATIC_ASSETS = [
   '/manifest.json',
 ];
 
-// Install: cache assets awal
+// Install: cache assets awal. Tiap aset di-cache sendiri-sendiri (satu gagal tidak membatalkan yang lain), dan
+// aset /_next/static yang dirujuk halaman '/' ikut di-precache agar mode offline pertama kali bisa jalan.
+async function precacheOne(cache, url) {
+  try {
+    const response = await fetch(url);
+    if (response && response.ok) {
+      await cache.put(url, response.clone());
+      return response;
+    }
+  } catch (_) {
+    // Gagal cache tidak fatal
+  }
+  return null;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch(() => {
-        // Gagal cache tidak fatal
-      });
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const results = await Promise.all(STATIC_ASSETS.map((u) => precacheOne(cache, u)));
+      const home = results[0];
+      if (home) {
+        try {
+          const html = await home.text();
+          const found = html.match(/\/_next\/static\/[^"'\s)<>\\]+/g) || [];
+          await Promise.all([...new Set(found)].map((u) => precacheOne(cache, u)));
+        } catch (_) {
+          // abaikan
+        }
+      }
     })
   );
   // Aktifkan SW baru langsung tanpa tunggu tab lama ditutup
@@ -52,7 +74,7 @@ self.addEventListener('fetch', (event) => {
 
   // Skip non-GET dan request ke API/external
   if (request.method !== 'GET') return;
-  if (!url.origin.startsWith(self.location.origin)) return;
+  if (url.origin !== self.location.origin) return;
 
   // Next.js static assets: cache-first
   if (url.pathname.startsWith('/_next/static/')) {
