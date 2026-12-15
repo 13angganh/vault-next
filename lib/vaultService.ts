@@ -12,6 +12,7 @@
 import { encrypt, decrypt, decryptLegacy } from '@/lib/crypto';
 import { clearPinLength } from '@/lib/pinLength';
 import { purgeLegacySessionSecrets, clearBioSessionMemory, rememberForBiometric } from '@/lib/bioSession';
+import { removePrfBlob } from '@/lib/bioPrf';
 import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
 import {
   lsGet, lsSet, lsRemove, lsGetJson, lsSetJson,
@@ -303,6 +304,8 @@ export interface ChangeMasterPasswordOptions {
  * Sesudah sukses:
  *  - PIN sesi dibuang (blob-nya mengenkripsi password LAMA). Penanda preferensi PIN tetap, sehingga pengguna
  *    ditawari membuat PIN lagi (SessionPinPrompt/PINSettingsPanel);
+ *  - blob "sidik jari permanen" (v2.4.0, lib/bioPrf.ts) dibuang karena berisi password LAMA; pengguna ditawari
+ *    mengaktifkannya lagi pada login berikutnya (credentialId tetap terdaftar);
  *  - sesi biometrik di memori diganti password baru (bila sidik jari terdaftar) atau dikosongkan;
  *  - salinan backup terakhir di penyimpanan (`vault_bkp_data`, terenkripsi password LAMA) dan penanda waktunya dibuang,
  *    supaya password yang bocor tidak tetap membuka isi vault lewat salinan itu. Berkas `.vault` yang pernah
@@ -381,6 +384,7 @@ export async function changeMasterPassword(opts: ChangeMasterPasswordOptions): P
   lsRemove(LS_BKPDATA);
   lsRemove(LS_BACKUP);
   pinSession = null;               // penanda preferensi PIN (LS_PIN) sengaja dipertahankan
+  removePrfBlob();                 // v2.4.0: blob sidik jari permanen berisi password LAMA → buang; prompt aktivasi muncul lagi
   clearBioSessionMemory();
   rememberForBiometric(newPw);
   return newMeta;
@@ -403,6 +407,7 @@ export function wipeAllVaultData(): void {
   lsRemove(LS_NETWORKS);      // celah clearAllVaultData
   removePin();                // PIN sesi (memori) + penanda + sisa panjang PIN
   clearBioSessionMemory();
+  removePrfBlob();            // v2.4.0: blob sidik jari permanen (purge di bawah sengaja MENAHAN blob v2, jadi hapus eksplisit)
   purgeLegacySessionSecrets();
 }
 
