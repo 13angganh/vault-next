@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-non-null-assertion */
 /**
  * Temuan #12 (AUDIT-v2.3.0): service worker — cek origin harus eksak, dan precache tidak boleh
  * gagal diam-diam seluruhnya bila satu aset gagal; aset /_next/static yang dirujuk '/' ikut di-precache

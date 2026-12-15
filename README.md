@@ -229,8 +229,11 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
   `DetailView` dan generator password kini dibersihkan otomatis; ekspor PDF lengkap wajib konfirmasi dan tersedia opsi tanpa field
   rahasia (PDF tetap TIDAK terenkripsi: `pdf-lib` tak mendukungnya — hapus berkas setelah dipakai); vault BARU wajib master
   password ≥ 12 karakter (vault lama tidak dipaksa).
-- Temuan keamanan lain dari audit v2.3.0 (sedang #8–#12: normalisasi recovery phrase, CSP/header, metadata plaintext, seed
-  auto-hide, service worker; rendah #13–#16) belum dikerjakan; lihat `AUDIT-v2.3.0.md`.
+- **Temuan sedang #8–#12 (v2.3.4):** frasa pemulihan toleran spasi/tab/newline (tetap kompatibel dengan vault lama); header keamanan juga
+  dikirim Next sendiri (`'unsafe-inline'` pada script-src masih ada); petunjuk password diberi peringatan tak-terenkripsi dan tak boleh memuat
+  password (kategori/jaringan kustom masih plaintext); seed auto-hide 30 dtk, `autoCorrect` mati, auto-lock andal setelah tab dibekukan;
+  service worker: cek origin eksak + precache lebih andal.
+- Temuan rendah #13–#16 belum dikerjakan; lihat `AUDIT-v2.3.0.md`.
 
 ---
 

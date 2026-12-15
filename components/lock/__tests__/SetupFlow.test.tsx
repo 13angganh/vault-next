@@ -279,3 +279,29 @@ describe('SetupFlow — langkah 4: Selesai', () => {
     expect(screen.getByRole('heading', { name: 'Recovery Phrase' })).toBeInTheDocument();
   });
 });
+
+/** Temuan #10 (AUDIT-v2.3.0): petunjuk disimpan TANPA enkripsi — pengguna harus diberi tahu & tidak boleh memuat password. */
+describe('SetupFlow — petunjuk password tidak terenkripsi (temuan #10)', () => {
+  it('langkah petunjuk memperingatkan bahwa petunjuk disimpan tanpa enkripsi', () => {
+    render(<SetupFlow onComplete={async () => {}} />);
+    isiPassword();
+    lanjut();
+    expect(screen.getByText(/disimpan tanpa enkripsi/i)).toBeInTheDocument();
+  });
+
+  it('petunjuk yang memuat master password ditolak dan tidak berpindah langkah', () => {
+    render(<SetupFlow onComplete={async () => {}} />);
+    isiPassword('rahasia-uji-12');
+    lanjut();
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: nama hewan/), { target: { value: 'ingat: Rahasia-Uji-12 ya' } });
+    lanjut();
+    expect(screen.getByText(/tidak boleh memuat password/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Petunjuk Password/ })).toBeInTheDocument();
+  });
+
+  it('petunjuk biasa tetap lolos ke langkah Recovery', () => {
+    render(<SetupFlow onComplete={async () => {}} />);
+    keRecovery('rahasia-uji-12', 'nama hewan + tahun');
+    expect(screen.queryByText(/tidak boleh memuat password/i)).not.toBeInTheDocument();
+  });
+});

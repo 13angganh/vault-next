@@ -49,8 +49,8 @@ describe('AttributionPanel — aplikasi', () => {
 
   it('versi yang tampil mengikuti APP_VERSION (2.3.3), bukan angka yang ditulis ulang', () => {
     render(<AttributionPanel />);
-    expect(APP_VERSION).toBe('2.3.3');
-    expect(screen.getByText('Versi 2.3.3')).toBeInTheDocument();
+    expect(APP_VERSION).toBe('2.3.4');
+    expect(screen.getByText('Versi 2.3.4')).toBeInTheDocument();
   });
 });
 

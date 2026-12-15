@@ -32,7 +32,14 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
   const [recovery, setRecovery]   = useState('');
   const [saved, setSaved]         = useState(false);
   const [copied, setCopied]       = useState(false);
-  const goRecovery = () => { if (!recovery) setRecovery(generateRecoveryPhrase()); setStep('recovery'); };
+  const goRecovery = () => {
+    // v2.3.4 (temuan #10): petunjuk disimpan tanpa enkripsi → tolak bila memuat master password (tanpa beda huruf besar/kecil).
+    setError('');
+    const h = hint.trim().toLowerCase();
+    if (h && h.includes(pw.toLowerCase())) { setError('Petunjuk tidak boleh memuat password'); return; }
+    if (!recovery) setRecovery(generateRecoveryPhrase());
+    setStep('recovery');
+  };
   const regenRecovery = () => { setRecovery(generateRecoveryPhrase()); setSaved(false); setCopied(false); };
   // v2.3.0: frasa pemulihan = kunci ke seluruh brankas → clipboard dibersihkan otomatis setelah 60 detik
   const copyRecovery = () => { copyToClipboard(recovery, { sensitive: true, ttlMs: 60_000 }).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => {}); };
@@ -161,7 +168,9 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
             <span className="setup-panel__title-muted">(opsional)</span>
           </h3>
           <p className="setup-panel__desc">
-            <strong style={{ color: 'var(--text2)' }}>Jangan tulis password-nya langsung.</strong>
+            <strong style={{ color: 'var(--text2)' }}>Jangan tulis password-nya langsung.</strong>{' '}
+            Petunjuk disimpan tanpa enkripsi di perangkat dan tampil di layar kunci — siapa pun yang menyalin
+            penyimpanan browser bisa membacanya.
           </p>
           <input
             type="text"
@@ -173,6 +182,7 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
             className="setup-input"
             style={{ marginBottom: 'var(--space-5)' }}
           />
+          {error && <ErrMsg msg={error} />}
           <div className="setup-panel__row">
             <Button variant="ghost" onClick={() => setStep('password')} leftIcon={<ArrowLeft size={14} />}>
               Kembali

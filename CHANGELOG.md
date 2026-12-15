@@ -5,6 +5,32 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.3.4 — Temuan sedang #8–#12 (2026-12-15)
+
+**PATCH (keamanan).** Mengerjakan temuan **sedang #8–#12** dari `AUDIT-v2.3.0.md`, tes gagal lebih dulu. Skema, kripto, kunci
+penyimpanan, dan format backup TIDAK berubah; tanpa dependensi baru.
+
+**Keputusan sadar mengubah hash Kontrak 1 (disetujui pemilik):** `next.config.js` (menambah `headers()`, temuan #9) dan `public/sw.js`
+(temuan #12). `vercel.json` tidak diubah. Hash baru di `lib/__tests__/dataCompat.test.ts`.
+
+### Diperbaiki
+- **#8 Normalisasi recovery phrase.** `normalizeRecoveryPhrase` (huruf kecil + `split(/\s+/)` → satu spasi) dipakai di `setupVault` DAN
+  `recoverMasterPw`. Frasa lama (dienkripsi dengan `trim().toLowerCase()`) tetap pulih: bentuk lama dicoba sebagai cadangan.
+- **#9 Header keamanan.** CSP, nosniff, DENY, Referrer-Policy kini juga dikirim lewat `headers()` di `next.config.js` (berlaku di `next start`,
+  hosting lain, lokal), identik dengan `vercel.json` (dijaga `securityHeaders.test.ts`). **Belum selesai:** `script-src 'unsafe-inline'`
+  masih ada — halaman statis Next memakai skrip inline hidrasi; menghapusnya butuh hash per-build atau render dinamis ber-nonce
+  (butuh keputusan terpisah).
+- **#10 Metadata plaintext (sebagian).** Petunjuk password kini diberi peringatan "disimpan tanpa enkripsi" dan DITOLAK bila memuat master
+  password. **Belum:** `vault_cats`/`vault_networks` tetap plaintext di localStorage — memindahkannya butuh migrasi dan mengubah
+  alur muat sebelum unlock (risiko kehilangan data bila auto-simpan mati); perlu keputusan terpisah.
+- **#11 Seed & auto-lock.** Seed yang ditampilkan disembunyikan otomatis setelah 30 dtk dan seketika saat tab ke latar belakang; kolom
+  kata per-kata mematikan `autoCorrect`/`autoCapitalize`; idle diperiksa ulang lewat jam dinding saat `focus`/`pageshow`/tab kembali
+  sehingga auto-lock tetap berlaku walau timer tertahan.
+- **#12 Service worker.** Cek origin kini `!==` (sebelumnya `startsWith`, cocok untuk `app.example.com.evil.tld`). Precache per-aset
+  (satu gagal tidak membatalkan lainnya) dan aset `/_next/static` yang dirujuk `/` ikut di-cache untuk mode offline pertama kali.
+
+---
+
 ## v2.3.3 — Temuan tinggi #4–#7: Vault baru, clipboard, ekspor PDF, master password (2026-12-15)
 
 **PATCH (keamanan).** Mengerjakan temuan **tinggi #4–#7** dari `AUDIT-v2.3.0.md`. Skema `VaultEntry`, kripto (`lib/crypto.ts`), kunci

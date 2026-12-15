@@ -63,7 +63,7 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
     'lib/crypto.ts':      'bc32b349128399d2ee0746180d662a9406be08f2eb0dfce7e76038b534950cc1',
     'lib/storage.ts':     '8231d3d760b22780e3b3e8f2084a572da7fbfaefe26fbd68c3b6906903c38a18',
     'vercel.json':        '92c28f06ff8c497bcc296364138ea79bed60537f3bf2060fd925cc8962959fd8',
-    'next.config.js':     'a3855463a373541a66b566708d3c6964ff80b937541d3148c22b4bffbdd51fbd',
+    'next.config.js':     'ce3ee11cc9ce832062ccb2b8b0eb765c5bc368e2b6de444658ac58cd61d34f84',
     'eslint.config.mjs':  '83e7a5fd48aa6fe057ede8a8d776b274e3d66eba5fff1719d16683c22f86d030',
     'vitest.config.ts':   '61fa5a7ac6c65b127102a8d5c141e6770a9e2e2d0de58430a9ee42eefbe58087',
   };
@@ -94,7 +94,7 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
 
   it('public/sw.js identik dengan v1.11.0 selain baris CACHE_VER (diubah hanya lewat npm run sw-version)', () => {
     const neutral = (s: string) => s.replace(/^const CACHE_VER .*$/m, 'CACHE_VER_LINE');
-    expect(fileSha('public/sw.js', neutral)).toBe('bf24b4bab7cc23d68889e7e725124f1466735b8e91e68cbb19e76d8d227aabbe');
+    expect(fileSha('public/sw.js', neutral)).toBe('c98f076ba8b9bd11fc8b1d006272718c0377aa68f98b99c4d6937522ec46125e');
   });
 
   it('package.json: skrip npm + dependencies + devDependencies identik dengan v1.11.0 KECUALI pembaruan Next.js v2.1.0 (tanpa dependensi baru)', () => {
