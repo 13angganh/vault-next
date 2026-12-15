@@ -12,6 +12,13 @@ import { useAppStore } from '@/lib/store/appStore';
 /** Seed phrase otomatis disembunyikan setelah jeda ini (ms). */
 export const SEED_AUTOHIDE_MS = 30_000;
 
+/**
+ * Jeda minimum antar pembaruan penanda aktivitas di store (ms). `mousemove`/`scroll` menembak puluhan kali per detik;
+ * tanpa throttle tiap kejadian menulis ke store dan memicu render ulang pelanggan (temuan #16). Batas auto-lock
+ * terkecil adalah 1 menit, jadi selisih ≤ 1 dtk tidak berarti.
+ */
+export const ACTIVITY_THROTTLE_MS = 1000;
+
 export function AutoLockManager() {
   const autoLockMinutes = useAppStore((s) => s.autoLockMinutes);
   const lastActivityAt  = useAppStore((s) => s.lastActivityAt);
@@ -42,7 +49,14 @@ export function AutoLockManager() {
     if (!isUnlocked) return;
 
     const events = ['click', 'keydown', 'touchstart', 'mousemove', 'scroll'];
-    const handler = () => touchActivity();
+    // Aktivitas pertama langsung tercatat; berikutnya dilewati sampai ACTIVITY_THROTTLE_MS berlalu.
+    let lastTouch = 0;
+    const handler = () => {
+      const now = Date.now();
+      if (now - lastTouch < ACTIVITY_THROTTLE_MS) return;
+      lastTouch = now;
+      touchActivity();
+    };
 
     events.forEach((e) => window.addEventListener(e, handler, { passive: true }));
     return () => events.forEach((e) => window.removeEventListener(e, handler));

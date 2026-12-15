@@ -18,7 +18,8 @@ export default function Page() {
   const [splashDone,  setSplashDone]  = useState(false);
   const [skipSplash,  setSkipSplash]  = useState(false);
 
-  const store      = useAppStore();
+  // Hanya `isUnlocked` yang menentukan tampilan. Dulu `useAppStore()` tanpa selector berlangganan SELURUH store, sehingga
+  // tiap pembaruan (mis. lastActivityAt) me-render ulang halaman (temuan #16). Aksi dibaca lewat getState() saat dipakai.
   const isUnlocked = useAppStore((s) => s.isUnlocked);
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export default function Page() {
   }, []);
 
   const handleUnlocked = (payload: UnlockPayload, masterPw: string) => {
+    const store = useAppStore.getState();
     store.unlock(masterPw);
     store.setVault(payload.vault);
     store.setRecycleBin(payload.recycleBin);
