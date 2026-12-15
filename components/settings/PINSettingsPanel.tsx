@@ -3,28 +3,42 @@
 /**
  * Vault Next — PINSettingsPanel
  * Sesi B: refactor pakai Button primitive.
+ *
+ * v2.3.2: PIN HANYA BERLAKU SELAMA APLIKASI TERBUKA (tidak lagi tersimpan di disk — lihat lib/vaultService.ts).
+ * Dua keadaan "belum aktif": (1) belum pernah memakai PIN; (2) PIN pernah diaktifkan tetapi aplikasi dibuka ulang
+ * sehingga PIN sesi hilang (hasPinPreference) → tawarkan "Buat PIN" lagi atau "Nonaktifkan PIN" (tanpa verifikasi PIN:
+ * vault sudah terbuka dengan master password, dan tidak ada PIN yang bisa diverifikasi).
  */
 
 import { useState } from 'react';
 import { Lock, Unlock, Plus, Pencil, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
-import { setupPin, verifyPin, removePin, hasPinSetup } from '@/lib/vaultService';
+import { setupPin, verifyPin, removePin, hasPinSetup, hasPinPreference } from '@/lib/vaultService';
 import { useAppStore } from '@/lib/store/appStore';
 import { Button }      from '@/components/ui/primitives';
 import { PIN_LENGTH, clearPinLength } from '@/lib/pinLength';
 
 type PINMode = 'idle' | 'setup' | 'change-verify' | 'change-new' | 'remove-verify';
 
-export function PINSettingsPanel() {
+interface PINSettingsPanelProps {
+  /** Langsung membuka form "Buat PIN" (dipakai SessionPinPrompt setelah aplikasi dibuka ulang). */
+  startInSetup?: boolean;
+  /** Dipanggil setelah PIN berhasil dibuat/diganti dan pesan sukses selesai ditampilkan. */
+  onDone?: () => void;
+}
+
+export function PINSettingsPanel({ startInSetup = false, onDone }: PINSettingsPanelProps = {}) {
   const masterPw  = useAppStore((s) => s.masterPw);
   const pinExists = hasPinSetup();
 
-  const [mode,           setMode]           = useState<PINMode>('idle');
+  const [mode,           setMode]           = useState<PINMode>(startInSetup && !pinExists ? 'setup' : 'idle');
   const [pin,            setPin]            = useState('');
   const [pinConf,        setPinConf]        = useState('');
   const [pinErr,         setPinErr]         = useState('');
   const [pinSuccess,     setPinSuccess]     = useState('');
   const [loading,        setLoading]        = useState(false);
   const [localPinExists, setLocalPinExists] = useState(pinExists);
+  // PIN pernah diaktifkan tetapi belum dibuat di sesi ini (aplikasi dibuka ulang)
+  const [pendingPref,    setPendingPref]    = useState(!pinExists && hasPinPreference());
 
   const reset = () => { setMode('idle'); setPin(''); setPinConf(''); setPinErr(''); setPinSuccess(''); };
 
@@ -35,7 +49,8 @@ export function PINSettingsPanel() {
     setLoading(true);
     try {
       await setupPin(pin, masterPw); clearPinLength();
-      setLocalPinExists(true); setPinSuccess('PIN berhasil dibuat!'); setTimeout(reset, 1500);
+      setLocalPinExists(true); setPendingPref(false); setPinSuccess('PIN berhasil dibuat!');
+      setTimeout(() => { reset(); onDone?.(); }, 1500);
     } catch { setPinErr('Gagal menyimpan PIN'); } finally { setLoading(false); }
   };
 
@@ -56,7 +71,7 @@ export function PINSettingsPanel() {
     setLoading(true);
     try {
       await setupPin(pin, masterPw); clearPinLength();
-      setPinSuccess('PIN berhasil diubah!'); setTimeout(reset, 1500);
+      setPinSuccess('PIN berhasil diubah!'); setTimeout(() => { reset(); onDone?.(); }, 1500);
     } catch { setPinErr('Gagal menyimpan PIN baru'); } finally { setLoading(false); }
   };
 
@@ -66,9 +81,12 @@ export function PINSettingsPanel() {
     try {
       const ok = await verifyPin(pin);
       if (!ok) { setPinErr('PIN salah'); setLoading(false); return; }
-      removePin(); clearPinLength(); setLocalPinExists(false); setPinSuccess('PIN berhasil dihapus.'); setTimeout(reset, 1500);
+      removePin(); clearPinLength(); setLocalPinExists(false); setPendingPref(false); setPinSuccess('PIN berhasil dihapus.'); setTimeout(reset, 1500);
     } finally { setLoading(false); }
   };
+
+  // Nonaktifkan PIN yang belum dibuat di sesi ini: tidak ada PIN untuk diverifikasi, vault sudah terbuka dengan master password.
+  const handleDisablePending = () => { removePin(); clearPinLength(); setPendingPref(false); setLocalPinExists(false); };
 
   const isNewMode = mode === 'setup' || mode === 'change-new';
   // PIN baru: tepat 6 digit. PIN lama (verifikasi/hapus): longgar 8 supaya PIN buatan v1 (4–8 digit) tetap bisa diverifikasi lalu diganti ke 6 digit.
@@ -119,14 +137,23 @@ export function PINSettingsPanel() {
           <div className="pin-settings__status">
             <span className="pin-settings__status-icon">{localPinExists ? <Lock size={20} /> : <Unlock size={20} />}</span>
             <span className="pin-settings__status-text">
-              {localPinExists ? 'PIN aktif' : 'PIN belum dikonfigurasi'}
+              {localPinExists ? 'PIN aktif' : pendingPref ? 'PIN belum diatur untuk sesi ini' : 'PIN belum dikonfigurasi'}
             </span>
           </div>
+          <p className="form-hint">
+            PIN hanya berlaku selama aplikasi terbuka. Setelah ditutup atau dimuat ulang, masuk dengan master password
+            lalu atur PIN lagi.
+          </p>
           <div className="pin-settings__actions">
             {!localPinExists ? (
-              <Button variant="primary" onClick={() => { setMode('setup'); setPinErr(''); }} leftIcon={<Plus size={17} />}>
-                Buat PIN
-              </Button>
+              <>
+                <Button variant="primary" onClick={() => { setMode('setup'); setPinErr(''); }} leftIcon={<Plus size={17} />}>
+                  Buat PIN
+                </Button>
+                {pendingPref && (
+                  <Button variant="ghost" onClick={handleDisablePending}>Nonaktifkan PIN</Button>
+                )}
+              </>
             ) : (
               <>
                 <Button variant="ghost" onClick={() => { setMode('change-verify'); setPinErr(''); }} leftIcon={<Pencil size={17} />}>

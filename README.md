@@ -162,7 +162,7 @@ Setiap folder fitur punya `__tests__/` di sebelahnya.
 | Kunci | Isi |
 |---|---|
 | `vault_data`, `vault_meta` | Data terenkripsi; metadata (hint, `encMasterBySeed`; `recoveryHash` kini selalu kosong sejak v2.3.1) |
-| `vault_pin`, `vault_pin_skip`, `vault_pin_attempts`, `vault_pin_locked_until` | PIN (`{encMaster}` saja sejak v2.3.1, tanpa hash) dan lockout |
+| `vault_pin`, `vault_pin_skip`, `vault_pin_attempts`, `vault_pin_locked_until` | `vault_pin` hanya **penanda preferensi** `{"session":true}` sejak v2.3.2 (tanpa hash, tanpa master password terenkripsi); PIN sebenarnya hanya di memori halaman. Plus status lewati-PIN dan lockout |
 | `vault_bio_enabled`, `vault_bio_cred` | Biometrik (WebAuthn): flag aktif dan credentialId |
 | ~~`vault_bio_sess`~~, ~~`vault_ss_mpw`~~ (**sessionStorage**) | **DEPRECATED sejak v2.3.1, tidak pernah ditulis lagi** — dulu menyimpan master password. Sisa data lama dihapus otomatis saat aplikasi dimuat dan saat vault dikunci |
 | `vault_theme`, `vault_autolock`, `vault_autosave` | Preferensi |
@@ -180,10 +180,10 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 
 | Fitur | Keterangan |
 |---|---|
-| PIN 6 digit (tetap) | Login cepat, masuk otomatis di digit ke-6; lockout setelah salah berulang. PIN lama buatan v1 yang bukan 6 digit: masuk lewat Master Password, lalu atur PIN baru di Pengaturan |
+| PIN 6 digit (hanya sesi, sejak v2.3.2) | Login cepat selama aplikasi terbuka (kunci otomatis/manual tetap bisa dibuka dengan PIN), masuk otomatis di digit ke-6; lockout setelah salah berulang. **Tidak disimpan di disk**: setelah aplikasi ditutup/dimuat ulang masuk dengan Master Password, lalu aplikasi menawarkan membuat PIN lagi. PIN lama dari versi sebelumnya dibuang saat aplikasi dimuat |
 | Master Password | Fallback login jika PIN tidak tersedia |
 | Recovery Phrase | 5 kata acak otomatis saat membuat vault; vault lama (frasa diketik manual) tetap bisa dipulihkan |
-| Biometrik (WebAuthn) | Fingerprint / Face ID via platform authenticator. Sejak v2.3.1 aktif selama aplikasi tetap terbuka; setelah ditutup/dimuat ulang masuk dulu dengan PIN atau master password |
+| Biometrik (WebAuthn) | Fingerprint / Face ID via platform authenticator. Sejak v2.3.1 aktif selama aplikasi tetap terbuka; setelah ditutup/dimuat ulang masuk dulu dengan master password |
 | Auto-lock | Timer kunci otomatis (pilihan durasi di Pengaturan) |
 | Lock per-entri | Entri dikunci individual dengan PIN |
 | Kategori | Pemilih kategori lewat sheet vertikal; kategori kustom (ikon + warna) |
@@ -214,12 +214,15 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
   `vault_bio_cred` yang tersimpan persis di sebelahnya — siapa pun yang membaca penyimpanan browser mendapat kunci
   vault. Kini sesi sidik jari hanya di memori halaman (`lib/bioSession.ts`). Verifikasi WebAuthn tetap hanya
   penghalang tampilan (hasil assertion tidak dipakai untuk menurunkan kunci).
-- **PIN 6 digit — batas yang TETAP ADA (v2.3.1):** hash PIN (`sha256`, dulu memulihkan PIN dalam < 1 detik) sudah
-  dihapus, tetapi `vault_pin` masih berisi master password terenkripsi PIN. Penyerang yang menyalin penyimpanan dapat
-  mencoba semua 10⁶ PIN offline; tiap tebakan ~700 ribu iterasi PBKDF2 → estimasi kasar orde menit pada GPU (TIDAK
-  diukur). Ini keterbatasan matematis PIN 6 digit, bukan bug. Menutupnya butuh keputusan produk: PIN hanya berlaku
-  selama sesi (seperti sidik jari; setelah restart wajib master password) atau rahasia terikat perangkat/WebAuthn PRF.
-  Lockout 5× hanya di UI (localStorage) dan tidak menghalangi serangan offline.
+- **PIN hanya berlaku selama sesi (v2.3.2).** PIN 6 digit hanya ~20 bit: apa pun yang disimpan di disk dan diturunkan darinya
+  (hash sebelum v2.3.1, atau master password yang dienkripsi PIN sebelum v2.3.2) dapat ditebak offline oleh siapa pun yang menyalin
+  penyimpanan (10⁶ kemungkinan × ~700 ribu iterasi PBKDF2; estimasi kasar orde menit pada GPU, TIDAK diukur). Karena itu PIN kini
+  hanya di memori halaman, sama seperti sidik jari (`pinSession` di `lib/vaultService.ts`); di disk tersisa penanda tanpa rahasia
+  `vault_pin = {"session":true}`. Setelah aplikasi ditutup/dimuat ulang masuk dengan master password; `SessionPinPrompt`
+  menawarkan membuat PIN lagi (atau "Nonaktifkan PIN" di Pengaturan). Blob PIN lama (`{hash, encMaster}`) diganti penanda saat
+  aplikasi dimuat. Lockout 5× hanya di UI (localStorage) dan tidak menghalangi serangan offline; karena tidak ada lagi rahasia PIN
+  di disk, itu bukan lagi jalan masuk. Catatan: PIN di memori diturunkan lewat PBKDF2 dari PIN yang diketik; malware yang membaca
+  memori proses halaman yang sedang terbuka di luar jangkauan.
 - **Mitigasi bagi pengguna:** jaga perangkat (enkripsi disk, kunci layar, tanpa malware), pakai master password
   panjang dan unik, simpan frasa 5 kata di tempat aman terpisah dari perangkat, jangan difoto atau dibagikan.
 - Temuan keamanan lain dari audit v2.3.0 (tombol "Vault baru" yang menimpa vault, clipboard di DetailView, ekspor PDF

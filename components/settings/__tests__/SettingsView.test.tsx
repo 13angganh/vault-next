@@ -36,6 +36,7 @@ import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { useAppStore } from '@/lib/store/appStore';
 import { useNavMode } from '@/lib/navMode';
 import { APP_NAME, APP_VERSION } from '@/lib/constants';
+import * as vaultService from '@/lib/vaultService';
 import { __resetInstallPromptForTests } from '@/lib/hooks/useInstallPrompt';
 
 function renderSettings(props: { onClose?: () => void } = {}) {
@@ -72,7 +73,7 @@ beforeEach(() => {
     biometricEnabled: false, biometricCredId: null, masterPw: 'pw-uji',
   });
 });
-afterEach(() => { setWebAuthn(false); __resetInstallPromptForTests(); });
+afterEach(() => { setWebAuthn(false); __resetInstallPromptForTests(); vi.restoreAllMocks(); });
 
 describe('SettingsView — pengelompokan v2 (menggantikan 3 section collapsible v1.10.3)', () => {
   it('tepat empat kelompok berjudul Tampilan, Keamanan, Data & cadangan, Tentang (urutan itu)', () => {
@@ -184,7 +185,8 @@ describe('SettingsView — hero ringkasan "Brankas terlindungi" (pengganti Info 
     expect(screen.getByText('Auto-lock 5 menit')).toBeInTheDocument();
     unmount();
 
-    localStorage.setItem('vault_pin', 'pin-terenkripsi-uji');
+    // v2.3.2: PIN hanya hidup di memori sesi → status mengikuti hasPinSetup(), bukan isi localStorage
+    vi.spyOn(vaultService, 'hasPinSetup').mockReturnValue(true);
     useAppStore.setState({ autoLockMinutes: 30 });
     renderSettings();
     expect(screen.getByText('PIN aktif')).toBeInTheDocument();
@@ -298,12 +300,12 @@ describe('SettingsView — baris saklar', () => {
 });
 
 describe('SettingsView — Keamanan: PIN, biometrik, kesehatan password', () => {
-  it('PIN: nilai "Belum diatur" → "Aktif" bila ada vault_pin; mengetuk membuka sheet PIN', () => {
+  it('PIN: nilai "Belum diatur" → "Aktif" bila PIN sesi aktif (memori); mengetuk membuka sheet PIN', () => {
     const { unmount } = renderSettings();
     expect(barisNav('PIN')).toHaveTextContent('Belum diatur');
     unmount();
 
-    localStorage.setItem('vault_pin', 'pin-terenkripsi-uji');
+    vi.spyOn(vaultService, 'hasPinSetup').mockReturnValue(true);
     renderSettings();
     expect(barisNav('PIN')).toHaveTextContent('Aktif');
     fireEvent.click(barisNav('PIN'));

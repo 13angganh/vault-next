@@ -44,16 +44,6 @@ export interface SetupPayload {
   recoveryPhrase?: string;
 }
 
-interface PinStorage {
-  encMaster:    string;   // encrypt(masterPw, pin) — untuk standalone PIN unlock
-  /**
-   * DEPRECATED (v2.3.1) — JANGAN ditulis lagi. Versi lama menyimpan sha256(pin) tanpa salt di sini: itu "oracle"
-   * yang membuat PIN 6 digit pulih dalam < 1 detik tanpa PBKDF2, setelah itu encMaster terbuka. Hanya dibaca untuk
-   * dibuang (verifyPinAndGetMaster / scrubLegacySecrets).
-   */
-  hash?:        string;
-}
-
 // ─── Util: normalisasi VaultMeta dari backup lama ────────────────────────────
 // Backup lama (vault-private-offline) mungkin tidak punya field recovery/encMasterBySeed
 
@@ -157,55 +147,51 @@ export async function saveVault(
   saveVaultData(ciphertext);
 }
 
-// ─── PIN ──────────────────────────────────────────────────────────────────────
+// ─── PIN (HANYA SESI — v2.3.2) ────────────────────────────────────────────────
 
 /**
- * Setup PIN — simpan encMaster (master password dienkripsi dengan PIN) agar PIN bisa standalone unlock vault.
- * v2.3.1: TANPA hash PIN. PIN 6 digit tetap hanya ~20 bit: siapa pun yang menyalin penyimpanan perangkat masih bisa
- * menebaknya offline lewat PBKDF2 (orde menit pada GPU) — batas ini inheren, bukan bug; lihat README "Keamanan".
- * masterPw wajib diberikan saat setup/ganti PIN.
+ * PIN 6 digit hanyalah ~20 bit. Versi ≤ 2.3.1 menyimpan master password yang dienkripsi PIN di localStorage
+ * (`vault_pin`.encMaster), sehingga siapa pun yang menyalin penyimpanan dapat mencoba seluruh 10^6 PIN offline
+ * (orde menit pada GPU, estimasi kasar) lalu mendapat master password. Menghapus hash PIN (v2.3.1) hanya menutup
+ * jalan pintas < 1 detik; batas matematisnya tetap. Keputusan pemilik proyek (v2.3.2): PIN HANYA BERLAKU SELAMA
+ * HALAMAN/APLIKASI TERBUKA, seperti sesi sidik jari (lib/bioSession.ts):
+ *  - blob PIN (encMaster) hanya di variabel modul ini → tidak pernah ada di storage mana pun;
+ *  - di localStorage `vault_pin` hanya tersisa PENANDA TANPA RAHASIA `{"session":true}` = "pengguna ingin memakai PIN",
+ *    agar setelah restart aplikasi menawarkan membuat PIN lagi (SessionPinPrompt);
+ *  - setelah aplikasi ditutup/dimuat ulang, masuk dengan master password (atau frasa pemulihan).
+ * Seperti sidik jari, blob ini sengaja TIDAK dihapus oleh lock()/auto-lock: PIN tetap bisa membuka kembali vault yang
+ * terkunci otomatis selama halaman yang sama masih terbuka.
+ */
+const PIN_PREF_MARKER = JSON.stringify({ session: true });
+let pinSession: { encMaster: string } | null = null;
+
+/** Pesan galat saat PIN dipakai tetapi belum dibuat di sesi ini. LockScreen mencocokkan potongan "PIN belum aktif". */
+export const PIN_NOT_ACTIVE_MESSAGE =
+  'PIN belum aktif untuk sesi ini. Masuk dengan master password, lalu atur PIN lagi.';
+
+/**
+ * Setup PIN untuk SESI INI: master password dienkripsi dengan PIN dan disimpan di memori; di storage hanya
+ * penanda preferensi tanpa rahasia. masterPw wajib diberikan saat setup/ganti PIN.
  */
 export async function setupPin(pin: string, masterPw: string): Promise<void> {
-  // v2.3.1: tanpa hash PIN — satu-satunya pemeriksa PIN adalah dekripsi encMaster (tag GCM).
   const encMaster = await encrypt(masterPw, pin);
-  const stored: PinStorage = { encMaster };
-  lsSet(LS_PIN, JSON.stringify(stored));
+  lsSet(LS_PIN, PIN_PREF_MARKER);   // bisa melempar (kuota) → sesi PIN belum terpasang
+  pinSession = { encMaster };
 }
 
 /**
  * Verifikasi PIN.
  * Returns master password jika PIN benar (untuk langsung unlock vault).
- * Throws jika PIN salah.
+ * Throws jika PIN salah atau PIN belum dibuat di sesi ini. Satu-satunya pemeriksa PIN adalah dekripsi
+ * (PBKDF2 + tag GCM) — tidak ada hash PIN di mana pun.
  */
 export async function verifyPinAndGetMaster(pin: string): Promise<string> {
-  const raw = lsGet(LS_PIN);
-  if (!raw) throw new Error('PIN belum dikonfigurasi');
-
-  let stored: PinStorage;
+  if (!pinSession) throw new Error(PIN_NOT_ACTIVE_MESSAGE);
   try {
-    stored = JSON.parse(raw) as PinStorage;
-  } catch {
-    // Format lama (hanya hash string) — PIN tidak bisa standalone unlock
-    throw new Error('Format PIN lama, setup ulang PIN dari Pengaturan');
-  }
-  if (!stored || typeof stored !== 'object' || typeof stored.encMaster !== 'string' || !stored.encMaster) {
-    throw new Error('Format PIN lama, setup ulang PIN dari Pengaturan');
-  }
-
-  // v2.3.1: PIN diperiksa HANYA lewat dekripsi (PBKDF2 + tag GCM). Dulu sha256(pin) dibandingkan lebih dulu —
-  // jalan pintas yang juga menjadi oracle bagi siapa pun yang membaca localStorage.
-  let master: string;
-  try {
-    master = await decrypt(stored.encMaster, pin);
+    return await decrypt(pinSession.encMaster, pin);
   } catch {
     throw new Error('PIN salah');
   }
-
-  // Migrasi diam-diam: buang hash PIN warisan setelah PIN terbukti benar (data lain tidak berubah).
-  if ('hash' in stored) {
-    try { lsSet(LS_PIN, JSON.stringify({ encMaster: stored.encMaster } satisfies PinStorage)); } catch { /* abaikan */ }
-  }
-  return master;
 }
 
 /** Verifikasi PIN — return boolean (untuk settings panel) */
@@ -218,7 +204,13 @@ export async function verifyPin(pin: string): Promise<boolean> {
   }
 }
 
+/** true bila PIN dapat dipakai SEKARANG (sudah dibuat di sesi/halaman ini). */
 export function hasPinSetup(): boolean {
+  return pinSession !== null;
+}
+
+/** true bila pengguna pernah mengaktifkan PIN (penanda tanpa rahasia di storage), walau belum dibuat di sesi ini. */
+export function hasPinPreference(): boolean {
   return !!lsGet(LS_PIN);
 }
 
@@ -230,8 +222,9 @@ export function isPinSkipped(): boolean {
   return lsGet(LS_PIN_SKIPPED) === 'true';
 }
 
-/** Hapus PIN */
+/** Hapus PIN (sesi + penanda preferensi). */
 export function removePin(): void {
+  pinSession = null;
   clearPinLength(); // v2.0.0: lewat modul pinLength (kunci vault_pin_len tidak ditulis ulang sebagai literal)
   lsRemove(LS_PIN);
   lsRemove(LS_PIN_SKIPPED);
@@ -346,7 +339,9 @@ export async function importBackup(
 /**
  * Membuang rahasia yang ditulis versi lama dan kini terbukti berbahaya, TANPA perlu membuka vault:
  *  1. master password di sessionStorage `vault_ss_mpw` dan localStorage `vault_bio_sess`;
- *  2. `hash` (sha256 PIN) di `vault_pin` — encMaster tetap utuh, PIN lama tetap berlaku;
+ *  2. SELURUH isi `vault_pin` yang bukan penanda sesi — termasuk `encMaster` (master password terenkripsi PIN 6 digit
+ *     yang bisa ditebak offline), `hash` (sha256 PIN) dan format v1 paling lama (hex polos). Diganti penanda tanpa
+ *     rahasia `{"session":true}`; pengguna diminta membuat PIN lagi setelah login (v2.3.2);
  *  3. `recoveryHash` di `vault_meta` — encMasterBySeed tetap utuh, frasa lama tetap berlaku.
  * Idempoten dan tidak melempar galat. Dipanggil saat aplikasi dimuat (app/page.tsx), sehingga pengguna lama
  * terlindungi pada pembukaan pertama setelah pembaruan, bahkan sebelum login.
@@ -356,13 +351,8 @@ export function scrubLegacySecrets(): void {
 
   try {
     const rawPin = lsGet(LS_PIN);
-    if (rawPin) {
-      const pin = JSON.parse(rawPin) as Partial<PinStorage> | null;
-      if (pin && typeof pin === 'object' && 'hash' in pin && typeof pin.encMaster === 'string' && pin.encMaster) {
-        lsSet(LS_PIN, JSON.stringify({ encMaster: pin.encMaster } satisfies PinStorage));
-      }
-    }
-  } catch { /* format lama / kuota — biarkan apa adanya */ }
+    if (rawPin !== null && rawPin !== PIN_PREF_MARKER) lsSet(LS_PIN, PIN_PREF_MARKER);
+  } catch { /* kuota — biarkan apa adanya */ }
 
   try {
     const meta = lsGetJson<VaultMeta | null>(LS_META, null);

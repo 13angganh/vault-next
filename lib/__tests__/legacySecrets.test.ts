@@ -1,5 +1,5 @@
 /**
- * lib/__tests__/legacySecrets.test.ts — Aurum Vault v2.3.1
+ * lib/__tests__/legacySecrets.test.ts — Aurum Vault v2.3.2
  *
  * Regresi KEAMANAN untuk tiga temuan kritis (audit v2.3.0). Ketiganya sama-sama berbentuk "rahasia yang bisa dibaca
  * dari salinan penyimpanan browser membuat enkripsi AES-256-GCM tak berarti":
@@ -13,10 +13,10 @@
  * Yang diuji: bentuk data yang DITULIS (tanpa hash), migrasi data lama (hash dibuang, data lain utuh, PIN dan frasa
  * lama tetap berlaku), pembersihan saat aplikasi dimuat, dan sifat "hanya memori" sesi biometrik.
  *
- * BATAS YANG TETAP ADA (bukan bug, jangan "diperbaiki" di test): PIN 6 digit hanya ~20 bit. Tanpa hash, tiap tebakan
- * wajib melewati PBKDF2 (~700 ribu iterasi), tetapi penyerang yang menyalin penyimpanan masih dapat menebak seluruh
- * 10^6 PIN offline (orde menit pada GPU). Penutup sebenarnya butuh rahasia terikat perangkat atau PIN yang hanya
- * berlaku selama sesi — keputusan produk, lihat README → Keamanan.
+ * v2.3.2 (keputusan produk "pilih a"): PIN 6 digit hanya ~20 bit, jadi apa pun yang diturunkan darinya dan disimpan di disk
+ * (hash maupun encMaster) bisa ditebak offline dalam hitungan menit. Karena itu PIN HANYA hidup di memori halaman
+ * (seperti sidik jari): di disk hanya ada penanda preferensi {"session":true}. Setelah aplikasi ditutup/dimuat ulang,
+ * login memakai master password lalu PIN diatur lagi.
  */
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   setupVault, unlockVault, saveVault, setupPin, verifyPinAndGetMaster, verifyPin, recoverMasterPw, scrubLegacySecrets,
+  removePin, hasPinSetup, hasPinPreference, PIN_NOT_ACTIVE_MESSAGE,
 } from '../vaultService';
 import {
   setBioSession, getBioSession, clearBioSessionMemory, rememberForBiometric, purgeLegacySessionSecrets,
@@ -47,43 +48,62 @@ const dumpStorage = () => {
   return out.join('\n');
 };
 
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); clearBioSessionMemory(); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); clearBioSessionMemory(); removePin(); });
 afterEach(() => { vi.restoreAllMocks(); });
 
-/* ───────────────────────── Temuan 2 — hash PIN ───────────────────────── */
-describe('PIN — tanpa hash (temuan kritis 2)', () => {
-  it('setupPin menulis HANYA encMaster: tidak ada field hash, dan sha256(pin) tidak ada di storage mana pun', async () => {
+/* ───────────────────────── Temuan 2 — PIN hanya sesi ───────────────────────── */
+const MARKER = '{"session":true}';
+describe('PIN — hanya di memori sesi (temuan kritis 2, v2.3.2)', () => {
+  it('setupPin menulis HANYA penanda {"session":true}: tidak ada hash, encMaster, maupun master password di storage mana pun', async () => {
     await setupVault({ masterPw: 'Pw-Uji-1!', hint: '' });
     await setupPin('739214', 'Pw-Uji-1!');
-    expect(Object.keys(pinRaw())).toEqual(['encMaster']);
+    expect(localStorage.getItem('vault_pin')).toBe(MARKER);
     expect(dumpStorage()).not.toContain(sha256hex('739214'));
-    expect(localStorage.getItem('vault_pin')).not.toMatch(/[0-9a-f]{64}/); // tidak ada string hex 256-bit (gaya SHA-256)
+    expect(dumpStorage()).not.toContain('Pw-Uji-1!');
+    expect(localStorage.getItem('vault_pin')).not.toMatch(/[0-9a-f]{64}/);
+    expect(localStorage.getItem('vault_pin')).not.toContain('encMaster');
   }, 60000);
 
-  it('PIN benar membuka master password; PIN salah ditolak dengan pesan "PIN salah" (tanpa membocorkan bedanya hash vs dekripsi)', async () => {
+  it('PIN benar membuka master password selama sesi; PIN salah → "PIN salah"', async () => {
     await setupVault({ masterPw: 'Pw-Uji-2!', hint: '' });
     await setupPin('135790', 'Pw-Uji-2!');
+    expect(hasPinSetup()).toBe(true);
     expect(await verifyPinAndGetMaster('135790')).toBe('Pw-Uji-2!');
     await expect(verifyPinAndGetMaster('000000')).rejects.toThrow('PIN salah');
     expect(await verifyPin('135790')).toBe(true);
     expect(await verifyPin('111111')).toBe(false);
   }, 120000);
 
-  it('data PIN LAMA ({hash, encMaster}) tetap bisa dipakai, lalu hash DIBUANG otomatis setelah PIN terbukti benar; encMaster tidak berubah', async () => {
-    loadSnapshot();
-    const sebelum = pinRaw();
-    expect(sebelum.hash).toBeTruthy();                       // prasyarat: memang format lama
-    expect(await verifyPinAndGetMaster(SNAP.pin)).toBe(SNAP.masterPw);
-    const sesudah = pinRaw();
-    expect(Object.keys(sesudah)).toEqual(['encMaster']);
-    expect(sesudah.encMaster).toBe(sebelum.encMaster);
-    expect(await verifyPinAndGetMaster(SNAP.pin)).toBe(SNAP.masterPw); // dan tetap berlaku sesudah migrasi
-  }, 120000);
+  it('"muat ulang halaman": penanda tersisa di disk tetapi PIN TIDAK aktif — verifikasi ditolak dengan pesan khusus', async () => {
+    await setupVault({ masterPw: 'Pw-Uji-2b!', hint: '' });
+    await setupPin('135790', 'Pw-Uji-2b!');
+    // simulasi halaman baru: memori hilang, penanda tetap
+    const penanda = localStorage.getItem('vault_pin') as string;
+    removePin();
+    localStorage.setItem('vault_pin', penanda);
+    expect(hasPinSetup()).toBe(false);
+    expect(hasPinPreference()).toBe(true);
+    await expect(verifyPinAndGetMaster('135790')).rejects.toThrow(PIN_NOT_ACTIVE_MESSAGE);
+    expect(await verifyPin('135790')).toBe(false);
+  }, 60000);
 
-  it('PIN SALAH pada data lama TIDAK memigrasi (hash tetap sampai PIN benar) dan tidak membuka apa pun', async () => {
+  it('removePin menghapus PIN sesi sekaligus penanda', async () => {
+    await setupVault({ masterPw: 'Pw-Uji-2c!', hint: '' });
+    await setupPin('135790', 'Pw-Uji-2c!');
+    removePin();
+    expect(hasPinSetup()).toBe(false);
+    expect(hasPinPreference()).toBe(false);
+    expect(localStorage.getItem('vault_pin')).toBeNull();
+  }, 60000);
+
+  it('data PIN LAMA ({hash, encMaster}) TIDAK pernah didekripsi lagi — scrub menggantinya dengan penanda', async () => {
     loadSnapshot();
-    await expect(verifyPinAndGetMaster('00000')).rejects.toThrow('PIN salah');
-    expect(pinRaw().hash).toBeTruthy();
+    expect(pinRaw().hash).toBeTruthy();                       // prasyarat: memang format lama
+    expect(hasPinSetup()).toBe(false);                        // blob lama tidak dianggap PIN yang aktif
+    await expect(verifyPinAndGetMaster(SNAP.pin)).rejects.toThrow(PIN_NOT_ACTIVE_MESSAGE);
+    scrubLegacySecrets();
+    expect(localStorage.getItem('vault_pin')).toBe(MARKER);
+    expect(localStorage.getItem('vault_pin')).not.toContain('encMaster'); // (encMasterBySeed di vault_meta adalah hal lain)
   }, 60000);
 
   it.each<[string, string]>([
@@ -91,9 +111,12 @@ describe('PIN — tanpa hash (temuan kritis 2)', () => {
     ['JSON tanpa encMaster', '{"hash":"abc"}'],
     ['JSON dengan encMaster bukan string', '{"encMaster":123}'],
     ['JSON null', 'null'],
-  ])('rekaman PIN rusak/format lama (%s) → "Format PIN lama", bukan crash', async (_l, raw) => {
+    ['sampah', '%%%bukan-json'],
+  ])('rekaman PIN lama/rusak (%s) → diganti penanda, bukan crash', async (_l, raw) => {
     localStorage.setItem('vault_pin', raw);
-    await expect(verifyPinAndGetMaster('123456')).rejects.toThrow(/Format PIN lama/);
+    expect(() => scrubLegacySecrets()).not.toThrow();
+    expect(localStorage.getItem('vault_pin')).toBe(MARKER);
+    await expect(verifyPinAndGetMaster('123456')).rejects.toThrow(PIN_NOT_ACTIVE_MESSAGE);
   });
 });
 
@@ -133,19 +156,17 @@ describe('Recovery phrase — tanpa hash (temuan kritis 3)', () => {
 
 /* ───────────────────────── scrubLegacySecrets ───────────────────────── */
 describe('scrubLegacySecrets — membersihkan rahasia warisan tanpa perlu login', () => {
-  it('membuang hash PIN, recoveryHash, vault_bio_sess dan vault_ss_mpw; data lain utuh; PIN & frasa lama tetap berlaku', async () => {
+  it('membuang PIN lama (hash + encMaster), recoveryHash, vault_bio_sess dan vault_ss_mpw; data lain utuh; master password & frasa lama tetap berlaku', async () => {
     loadSnapshot();
     localStorage.setItem('vault_bio_cred', 'cred-abc');
     localStorage.setItem('vault_bio_sess', 'xor-rahasia');
     sessionStorage.setItem('vault_ss_mpw', SNAP.masterPw);
-    const encMasterSebelum = pinRaw().encMaster;
     const seedSebelum = metaRaw().encMasterBySeed;
     const dataSebelum = localStorage.getItem('vault_data');
 
     scrubLegacySecrets();
 
-    expect(Object.keys(pinRaw())).toEqual(['encMaster']);
-    expect(pinRaw().encMaster).toBe(encMasterSebelum);
+    expect(localStorage.getItem('vault_pin')).toBe(MARKER);
     expect(metaRaw().recoveryHash).toBe('');
     expect(metaRaw().encMasterBySeed).toBe(seedSebelum);
     expect(localStorage.getItem('vault_bio_sess')).toBeNull();
@@ -154,7 +175,6 @@ describe('scrubLegacySecrets — membersihkan rahasia warisan tanpa perlu login'
     expect(localStorage.getItem('vault_data')).toBe(dataSebelum);
     expect(dumpStorage()).not.toContain(SNAP.masterPw);
 
-    expect(await verifyPinAndGetMaster(SNAP.pin)).toBe(SNAP.masterPw);
     expect(await recoverMasterPw(SNAP.phrase)).toBe(SNAP.masterPw);
     expect((await unlockVault(SNAP.masterPw)).vault.length).toBeGreaterThan(0);
   }, 180000);
@@ -165,10 +185,10 @@ describe('scrubLegacySecrets — membersihkan rahasia warisan tanpa perlu login'
     localStorage.setItem('vault_meta', '{bukan json');
     expect(() => { scrubLegacySecrets(); scrubLegacySecrets(); }).not.toThrow();
     expect(localStorage.getItem('vault_meta')).toBe('{bukan json'); // data tak dikenal tidak ditimpa
-    expect(localStorage.getItem('vault_pin')).toMatch(/^c23f7d1c/);
+    expect(localStorage.getItem('vault_pin')).toBe(MARKER); // hex lama dibuang
   });
 
-  it('rekaman PIN baru (tanpa hash) tidak ditulis ulang', async () => {
+  it('penanda PIN yang sudah benar tidak ditulis ulang', async () => {
     await setupVault({ masterPw: 'Pw-Uji-6!', hint: '' });
     await setupPin('246810', 'Pw-Uji-6!');
     const spy = vi.spyOn(Storage.prototype, 'setItem');

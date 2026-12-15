@@ -19,7 +19,7 @@ import React from 'react';
 
 import {
   unlockVault, importBackup, exportBackup, verifyPinAndGetMaster, hasPinSetup,
-  recoverMasterPw, removePin, setupVault, type UnlockPayload,
+  recoverMasterPw, removePin, setupVault, scrubLegacySecrets, type UnlockPayload,
 } from '../vaultService';
 import { decrypt, hashStr } from '../crypto';
 import * as storage from '../storage';
@@ -239,14 +239,17 @@ describe('Kontrak 4 — vault pengguna lama (localStorage hasil v1.11.0) tetap t
     await expect(unlockVault('salah-total')).rejects.toThrow(/Password salah/);
   }, 60000);
 
-  it('PIN lama 5 digit tetap diverifikasi layanan (data lama utuh); layar login v2.1.0 hanya 6 digit, jadi PIN non-6 digit masuk lewat master password', async () => {
+  it('v2.3.2: PIN lama (blob {hash, encMaster} di disk) TIDAK dipakai lagi — PIN tidak aktif, scrub menggantinya dengan penanda sesi; master password & frasa tetap bisa masuk', async () => {
     loadSnapshot();
-    expect(hasPinSetup()).toBe(true);
     expect(SNAP.pin).toHaveLength(5);
-    expect(SNAP.pin.length).not.toBe(PIN_LENGTH);
-    expect(await verifyPinAndGetMaster(SNAP.pin)).toBe(SNAP.masterPw);
-    await expect(verifyPinAndGetMaster('00000')).rejects.toThrow(/PIN salah/);
-  }, 60000);
+    expect(hasPinSetup()).toBe(false);
+    await expect(verifyPinAndGetMaster(SNAP.pin)).rejects.toThrow(/PIN belum aktif/);
+    scrubLegacySecrets();
+    expect(localStorage.getItem('vault_pin')).toBe('{"session":true}');
+    expect(hasPinSetup()).toBe(false);
+    expect((await unlockVault(SNAP.masterPw)).vault.length).toBeGreaterThan(0);
+    expect(await recoverMasterPw(SNAP.phrase)).toBe(SNAP.masterPw);
+  }, 120000);
 
   it('recovery phrase LAMA yang diketik manual (huruf campur, spasi tepi) tetap memulihkan master password', async () => {
     loadSnapshot();

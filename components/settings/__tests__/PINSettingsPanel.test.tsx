@@ -28,6 +28,7 @@ vi.mock('@/lib/vaultService', () => ({
   verifyPin: vi.fn(),
   removePin: vi.fn(),
   hasPinSetup: vi.fn(),
+  hasPinPreference: vi.fn(),
 }));
 const m = vi.mocked(svc);
 
@@ -36,13 +37,14 @@ const click = async (name: string) => { fireEvent.click(screen.getByRole('button
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
 
-function setup(opts: { pin?: boolean; sisaLen?: string | null; masterPw?: string } = {}) {
-  const { pin = false, sisaLen = null, masterPw = 'pw-master' } = opts;
+function setup(opts: { pin?: boolean; pref?: boolean; sisaLen?: string | null; masterPw?: string } = {}) {
+  const { pin = false, pref = false, sisaLen = null, masterPw = 'pw-master' } = opts;
   localStorage.clear();
   if (sisaLen !== null) localStorage.setItem('vault_pin_len', sisaLen); // sisa v2.0.0
   localStorage.setItem('vault_pin_attempts', '2');
   localStorage.setItem('vault_pin_locked_until', '0');
   m.hasPinSetup.mockReturnValue(pin);
+  m.hasPinPreference.mockReturnValue(pref);
   m.setupPin.mockResolvedValue(undefined);
   m.verifyPin.mockResolvedValue(true);
   useAppStore.setState({ masterPw });
@@ -506,5 +508,57 @@ describe('PINSettingsPanel — pintasan keyboard', () => {
     expect(screen.getByText('PIN aktif')).toBeInTheDocument();
     expect(m.setupPin).not.toHaveBeenCalled();
     expect(m.removePin).not.toHaveBeenCalled();
+  });
+});
+
+/* ───────────────────────── v2.3.2: PIN hanya berlaku selama sesi ───────────────────────── */
+describe('PINSettingsPanel — PIN hanya sesi (v2.3.2)', () => {
+  it('petunjuk "PIN hanya berlaku selama aplikasi terbuka…" selalu tampil', () => {
+    setup();
+    render(<PINSettingsPanel />);
+    expect(screen.getByText(/PIN hanya berlaku selama aplikasi terbuka/)).toBeInTheDocument();
+  });
+
+  it('ada penanda preferensi tapi PIN sesi belum dibuat: status "PIN belum diatur untuk sesi ini" + tombol "Buat PIN" dan "Nonaktifkan PIN"', () => {
+    setup({ pref: true });
+    render(<PINSettingsPanel />);
+    expect(screen.getByText('PIN belum diatur untuk sesi ini')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Buat PIN' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nonaktifkan PIN' })).toBeInTheDocument();
+  });
+
+  it('tanpa penanda: tombol "Nonaktifkan PIN" TIDAK ada', () => {
+    setup();
+    render(<PINSettingsPanel />);
+    expect(screen.queryByRole('button', { name: 'Nonaktifkan PIN' })).not.toBeInTheDocument();
+  });
+
+  it('"Nonaktifkan PIN": removePin dipanggil TANPA verifikasi PIN (tidak ada rahasia di disk), status kembali "belum dikonfigurasi"', async () => {
+    setup({ pref: true });
+    render(<PINSettingsPanel />);
+    await click('Nonaktifkan PIN');
+    expect(m.removePin).toHaveBeenCalledTimes(1);
+    expect(m.verifyPin).not.toHaveBeenCalled();
+    expect(screen.getByText('PIN belum dikonfigurasi')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nonaktifkan PIN' })).not.toBeInTheDocument();
+  });
+
+  it('startInSetup: langsung membuka formulir "Buat PIN Baru"', () => {
+    setup({ pref: true });
+    render(<PINSettingsPanel startInSetup />);
+    expect(screen.getByRole('heading', { name: 'Buat PIN Baru' })).toBeInTheDocument();
+  });
+
+  it('onDone dipanggil setelah pesan sukses 1,5 dtk (bukan sebelumnya)', async () => {
+    setup({ pref: true });
+    const onDone = vi.fn();
+    render(<PINSettingsPanel startInSetup onDone={onDone} />);
+    type('PIN (6 digit)', '123456');
+    type('Ulangi PIN', '123456');
+    await click('Buat PIN');
+    expect(m.setupPin).toHaveBeenCalledWith('123456', 'pw-master');
+    expect(onDone).not.toHaveBeenCalled();
+    await act(async () => { vi.advanceTimersByTime(1500); });
+    expect(onDone).toHaveBeenCalledTimes(1);
   });
 });

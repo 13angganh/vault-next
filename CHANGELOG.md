@@ -5,6 +5,36 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.3.2 — PIN hanya berlaku selama aplikasi terbuka (2026-12-15)
+
+**PATCH (keamanan, lanjutan temuan kritis 2) + perubahan perilaku yang disengaja.** Skema `VaultEntry`, kripto (`lib/crypto.ts`), kunci
+penyimpanan, dan format backup `.vault` TIDAK berubah; tanpa dependensi baru. Berkas beku tidak disentuh.
+
+### Latar
+v2.3.1 menghapus hash PIN, tetapi `vault_pin` masih membungkus master password dengan PIN 6 digit (~20 bit). Penyerang yang menyalin
+penyimpanan tetap bisa menebak 10⁶ PIN offline (estimasi kasar orde menit pada GPU, tidak diukur). Tidak ada perbaikan matematis untuk PIN 6
+digit selama rahasianya ada di disk, jadi keputusan produk (pilihan a): **PIN tidak lagi disimpan di disk.**
+
+### Berubah
+- **PIN hanya di memori sesi** (seperti sidik jari). `vault_pin` kini hanya penanda `{"session":true}`; tidak ada hash, `encMaster`, maupun
+  master password. Selama halaman terbuka, PIN tetap bisa membuka kunci otomatis/manual. Setelah ditutup atau dimuat ulang: masuk dengan master password.
+- **`scrubLegacySecrets`** mengganti blob PIN lama (`{hash, encMaster}`, hex v1, atau sampah) dengan penanda. PIN lama tidak pernah didekripsi lagi.
+- **`SessionPinPrompt` (baru):** setelah masuk dengan master password pada pengguna yang sebelumnya memakai PIN, aplikasi menawarkan "Atur PIN untuk
+  sesi ini". Menutupnya menunda sampai halaman dimuat ulang (tidak dipersist).
+- **Pengaturan → PIN:** status "PIN belum diatur untuk sesi ini", tombol "Nonaktifkan PIN" (tanpa verifikasi; tidak ada rahasia di disk), dan
+  petunjuk perilaku. Layar kunci: bila PIN belum aktif, dialihkan ke panel master password dengan petunjuk; percobaan tidak bertambah.
+- Salin teks sidik jari: "Masuk sekali dengan master password…" (tombol "Masuk dengan Master Password").
+
+### Pengujian
+- `legacySecrets.test.ts`, `dataCompat.test.ts` (Kontrak 4), `PINSettingsPanel.test.tsx`, `SettingsView.test.tsx`, `LockScreen.test.tsx`,
+  `BiometricHintModal.test.tsx` disesuaikan; `SessionPinPrompt.test.tsx` baru. 4 mutasi (PIN `encMaster` ditulis lagi ke disk, scrub tidak mengganti blob lama,
+  `removePin` tidak menghapus sesi, `hasPinSetup` membaca disk) terdeteksi.
+
+### Belum dikerjakan (temuan audit lain, kategori tinggi/sedang/rendah)
+Tidak berubah dari v2.3.1 (lihat di bawah).
+
+---
+
 ## v2.3.1 — Keamanan: master password, hash PIN, dan hash recovery tidak lagi bisa dibaca dari penyimpanan (2026-12-15)
 
 **PATCH (keamanan, 3 temuan kritis audit v2.3.0).** Skema `VaultEntry`, kripto (`lib/crypto.ts`), kunci penyimpanan, dan format

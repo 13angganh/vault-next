@@ -12,6 +12,7 @@ import { VaultListView }        from '@/components/vault/VaultListView';
 import type { VaultListViewRef } from '@/components/vault/VaultListView';
 import { SettingsView }         from '@/components/settings/SettingsView';
 import { BackupReminderModal }  from '@/components/settings/BackupReminderModal';
+import { SessionPinPrompt }     from '@/components/settings/SessionPinPrompt';
 import { BackupModal }          from '@/components/settings/BackupModal';
 import { useAppStore }          from '@/lib/store/appStore';
 import { useNavMode }           from '@/lib/navMode';
@@ -193,6 +194,7 @@ export function AppShell() {
       {navMode === 'bottom' && (
         <BottomNav shellView={shellView} onVault={() => setShellView('vault')} onSettings={handleNavSettings} onAdd={handleAddEntry} />
       )}
+      <SessionPinPrompt />
       <BackupReminderModal onOpenBackup={handleOpenBackup} />
       {showBackup && <BackupModal onClose={handleCloseBackup} />}
     </motion.div>

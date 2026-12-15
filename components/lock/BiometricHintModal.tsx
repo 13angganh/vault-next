@@ -16,7 +16,7 @@
  *    maupun localStorage `vault_bio_sess` (XOR dengan credentialId) — versi lama membuat master password dapat
  *    dipulihkan siapa pun yang membaca penyimpanan browser, karena kuncinya tersimpan persis di sebelahnya.
  *  - Akibatnya sidik jari aktif setelah masuk sekali (PIN/password) dan berlaku selama halaman/PWA tidak ditutup
- *    atau dimuat ulang. Setelahnya pengguna masuk dengan PIN atau master password lagi.
+ *    atau dimuat ulang. Setelahnya pengguna masuk dengan master password lagi (PIN pun hanya sesi sejak v2.3.2).
  */
 
 import { useState, useEffect } from 'react';
@@ -87,7 +87,7 @@ export function BiometricHintModal({
     // Cek session (primary SS + fallback LS)
     const hasSS = !!getBioSession();
     if (!hasSS) {
-      setErrMsg('Sesi biometrik belum aktif. Masuk sekali dengan PIN atau master password — sidik jari aktif kembali setelahnya.');
+      setErrMsg('Sesi biometrik belum aktif. Masuk sekali dengan master password — sidik jari aktif kembali setelahnya.');
       setStep('session_expired');
       return;
     }
@@ -176,7 +176,7 @@ export function BiometricHintModal({
       if (e.name === 'NotAllowedError') {
         setErrMsg('Verifikasi biometrik ditolak atau dibatalkan.');
       } else if (e.message === 'session_expired') {
-        setErrMsg('Sesi biometrik belum aktif. Masuk sekali dengan PIN atau master password terlebih dahulu — sidik jari akan aktif kembali setelahnya.');
+        setErrMsg('Sesi biometrik belum aktif. Masuk sekali dengan master password terlebih dahulu — sidik jari akan aktif kembali setelahnya.');
         setStep('session_expired');
         return;
       } else {
@@ -236,7 +236,7 @@ export function BiometricHintModal({
           <div className="bio-modal__body">
             <div className="bio-modal__notice bio-modal__notice--teal">
               <Shield size={16} className="bio-modal__notice-icon" />
-              Sidik jari aktif selama aplikasi tetap terbuka. Setelah ditutup atau dimuat ulang, masuk dulu dengan PIN atau master password.
+              Sidik jari aktif selama aplikasi tetap terbuka. Setelah ditutup atau dimuat ulang, masuk dulu dengan master password.
             </div>
             <Button variant="gold" full onClick={handleRegister}>
               <Fingerprint size={18} /> Daftarkan Sidik Jari
@@ -287,7 +287,7 @@ export function BiometricHintModal({
               <Fingerprint size={18} className="bio-modal__notice-icon" />
               <span>{errMsg}</span>
             </div>
-            <Button variant="gold" full onClick={onClose}>Masuk dengan PIN / Password</Button>
+            <Button variant="gold" full onClick={onClose}>Masuk dengan Master Password</Button>
           </div>
         )}
 

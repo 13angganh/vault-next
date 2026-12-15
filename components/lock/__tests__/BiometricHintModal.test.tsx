@@ -338,14 +338,14 @@ describe('BiometricHintModal — mode auth', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('tidak ada sesi sama sekali: pesan "Sesi biometrik belum aktif…", tombol "Masuk dengan PIN / Password" menutup, API TIDAK dipanggil', async () => {
+  it('tidak ada sesi sama sekali: pesan "Sesi biometrik belum aktif…", tombol "Masuk dengan Master Password" menutup, API TIDAK dipanggil', async () => {
     localStorage.setItem('vault_bio_cred', CRED_ID);
     const onClose = vi.fn();
     render(<BiometricHintModal mode="auth" onClose={onClose} />);
     await flush();
-    expect(screen.getByText('Sesi biometrik belum aktif. Masuk sekali dengan PIN atau master password — sidik jari aktif kembali setelahnya.')).toBeInTheDocument();
+    expect(screen.getByText('Sesi biometrik belum aktif. Masuk sekali dengan master password — sidik jari aktif kembali setelahnya.')).toBeInTheDocument();
     expect(stub.get).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Masuk dengan PIN / Password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Masuk dengan Master Password' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -356,7 +356,7 @@ describe('BiometricHintModal — mode auth', () => {
     const onSuccess = vi.fn();
     render(<BiometricHintModal mode="auth" onSuccess={onSuccess} onClose={() => {}} />);
     await flush();
-    expect(screen.getByRole('button', { name: 'Masuk dengan PIN / Password' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Masuk dengan Master Password' })).toBeInTheDocument();
     expect(stub.get).not.toHaveBeenCalled();
     expect(getBioSession()).toBeNull();
     act(() => { vi.advanceTimersByTime(2000); });
@@ -405,8 +405,8 @@ describe('BiometricHintModal — mode auth', () => {
     const onSuccess = vi.fn();
     render(<BiometricHintModal mode="auth" onSuccess={onSuccess} onClose={() => {}} />);
     await flush();
-    expect(screen.getByText('Sesi biometrik belum aktif. Masuk sekali dengan PIN atau master password terlebih dahulu — sidik jari akan aktif kembali setelahnya.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Masuk dengan PIN / Password' })).toBeInTheDocument();
+    expect(screen.getByText('Sesi biometrik belum aktif. Masuk sekali dengan master password terlebih dahulu — sidik jari akan aktif kembali setelahnya.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Masuk dengan Master Password' })).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(2000); });
     expect(onSuccess).not.toHaveBeenCalled();
   });

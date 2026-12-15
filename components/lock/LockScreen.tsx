@@ -113,9 +113,11 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
     } catch (e) {
       clearPin();
       const msg = (e as Error).message ?? 'PIN salah';
-      if (msg.includes('Format PIN lama')) {
+      if (msg.includes('PIN belum aktif')) {
+        // v2.3.2: PIN hanya berlaku selama aplikasi terbuka (tidak lagi tersimpan di disk). Kasus ini hanya terjadi
+        // bila tab PIN sempat tampil lalu sesi PIN hilang; percobaan TIDAK dihitung.
         goPanel('master'); // goPanel mengosongkan galat — set pesan SETELAHNYA agar tampil (v2.1.0: sebelumnya terhapus)
-        setError('Format PIN lama. Masuk dengan master password, lalu setup ulang PIN.');
+        setError('PIN belum aktif untuk sesi ini. Masuk dengan master password, lalu atur PIN lagi.');
       } else {
         incrementPinAttempts();
         const next = pinAttempts + 1;

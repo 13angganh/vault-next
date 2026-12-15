@@ -246,15 +246,15 @@ describe('LockScreen — PIN benar dan salah', () => {
     expect(m.verifyPinAndGetMaster).not.toHaveBeenCalled();
   });
 
-  it('"Format PIN lama" → pindah ke panel master dengan petunjuk; percobaan TIDAK bertambah', async () => {
+  it('v2.3.2: "PIN belum aktif" (sesi baru) → pindah ke panel master dengan petunjuk; percobaan TIDAK bertambah', async () => {
     atur({ pin: true });
-    m.verifyPinAndGetMaster.mockRejectedValue(new Error('Format PIN lama, setup ulang'));
+    m.verifyPinAndGetMaster.mockRejectedValue(new Error('PIN belum aktif untuk sesi ini. Masuk dengan master password, lalu atur PIN lagi.'));
     tampil();
     ketik('123456');
 
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Password' })).toHaveAttribute('aria-selected', 'true'));
-    // panel lama keluar dulu (AnimatePresence mode="wait") → pesan dicari dengan findBy; v2.1.0: sebelumnya pesan ini terhapus
-    expect(await screen.findByText(/Format PIN lama\. Masuk dengan master password/)).toBeInTheDocument();
+    // panel lama keluar dulu (AnimatePresence mode="wait") → pesan dicari dengan findBy
+    expect(await screen.findByText('PIN belum aktif untuk sesi ini. Masuk dengan master password, lalu atur PIN lagi.')).toBeInTheDocument();
     expect(useAppStore.getState().pinAttempts).toBe(0);
   });
 });
