@@ -226,7 +226,7 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 - **Mitigasi bagi pengguna:** jaga perangkat (enkripsi disk, kunci layar, tanpa malware), pakai master password
   panjang dan unik, simpan frasa 5 kata di tempat aman terpisah dari perangkat, jangan difoto atau dibagikan.
 - Temuan keamanan lain dari audit v2.3.0 (tombol "Vault baru" yang menimpa vault, clipboard di DetailView, ekspor PDF
-  tanpa enkripsi, minimal master password 6 karakter, CSP/header, service worker) belum dikerjakan; lihat CHANGELOG.
+  tanpa enkripsi, minimal master password 6 karakter, CSP/header, service worker) belum dikerjakan; lihat `AUDIT-v2.3.0.md`.
 
 ---
 

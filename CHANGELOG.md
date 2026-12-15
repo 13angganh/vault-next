@@ -31,7 +31,7 @@ digit selama rahasianya ada di disk, jadi keputusan produk (pilihan a): **PIN ti
   `removePin` tidak menghapus sesi, `hasPinSetup` membaca disk) terdeteksi.
 
 ### Belum dikerjakan (temuan audit lain, kategori tinggi/sedang/rendah)
-Tidak berubah dari v2.3.1 (lihat di bawah).
+Daftar LENGKAP temuan tinggi/sedang/rendah (lokasi, skenario, saran perbaikan) ada di [`AUDIT-v2.3.0.md`](AUDIT-v2.3.0.md).
 
 ---
 
@@ -71,7 +71,7 @@ Ketiganya berbentuk sama: rahasia yang bisa dibaca dari salinan penyimpanan brow
   "hash frasa sama dengan v1" → "tidak ada hash"; pembuktian bahwa DATA LAMA tetap terbaca dipertahankan), `AttributionPanel.test.tsx` (versi).
 
 ### Belum dikerjakan (temuan audit lain)
-Tombol "Vault baru" menimpa vault; salin dari DetailView tak dibersihkan clipboard; ekspor PDF tanpa enkripsi/konfirmasi; minimal master password
+Rincian lengkap per temuan: [`AUDIT-v2.3.0.md`](AUDIT-v2.3.0.md). Ringkas: tombol "Vault baru" menimpa vault; salin dari DetailView tak dibersihkan clipboard; ekspor PDF tanpa enkripsi/konfirmasi; minimal master password
 6 karakter; CSP/header hanya di `vercel.json`; `startsWith` di service worker; recovery phrase gagal bila ada spasi ganda.
 
 ---
