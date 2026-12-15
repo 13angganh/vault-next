@@ -112,6 +112,7 @@ interface AppState {
   // ── Actions: Visibility ──
   togglePwVisible:   (id: string) => void;
   toggleSeedVisible: (id: string) => void;
+  hideAllSeeds: () => void;
   clearAllVisible:   () => void;
 
   // ── Actions: PIN ──
@@ -363,6 +364,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const curr = get().seedVisible;
     set({ seedVisible: { ...curr, [id]: !curr[id] } });
   },
+  hideAllSeeds: () => set({ seedVisible: {} }),
   clearAllVisible: () => set({ pwVisible: {}, seedVisible: {} }),
 
   // ── Actions: PIN ───────────────────────────────────────────────────────────

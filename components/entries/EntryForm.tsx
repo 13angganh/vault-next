@@ -896,6 +896,8 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
                       setSeedWords(updated);
                     }}
                     autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
                     spellCheck={false}
                   />
                 </div>

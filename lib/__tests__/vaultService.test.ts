@@ -186,7 +186,7 @@ describe('exportBackup + importBackup — kompatibilitas brandIconSlug (v1.11.0)
 
 // Temuan #8 (AUDIT-v2.3.0): normalisasi frasa pemulihan harus toleran spasi/tab/newline
 describe('recoverMasterPw — normalisasi frasa (temuan #8)', () => {
-  const clean = baseSetup.recoveryPhrase;
+  const clean: string = baseSetup.recoveryPhrase ?? '';
 
   it('frasa ditempel dengan spasi ganda/tab/newline/spasi ujung tetap diterima', async () => {
     await setupVault(baseSetup);

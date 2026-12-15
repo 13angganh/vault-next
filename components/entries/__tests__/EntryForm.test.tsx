@@ -1261,3 +1261,16 @@ describe('EntryForm — saran logo dari nama entri (v2.3.0)', () => {
     expect(onSaved.mock.calls[0][0].brandIconSlug).toBeUndefined();
   });
 });
+
+/** Temuan #11 (AUDIT-v2.3.0): keyboard tidak boleh belajar/koreksi kata seed. */
+describe('EntryForm — input kata seed (temuan #11)', () => {
+  it('kolom kata per-kata mematikan autoCorrect, autoCapitalize, dan spellCheck', () => {
+    render(<EntryForm onClose={() => {}} onSaved={() => {}} />);
+    pilihKategori('Crypto');
+    const input = screen.getByPlaceholderText('kata 1') as HTMLInputElement;
+    expect(input.getAttribute('autocorrect')).toBe('off');
+    expect(input.getAttribute('autocapitalize')).toBe('off');
+    expect(input.getAttribute('spellcheck')).toBe('false');
+    expect(input.getAttribute('autocomplete')).toBe('off');
+  });
+});
