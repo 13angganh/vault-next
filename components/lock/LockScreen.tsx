@@ -11,8 +11,10 @@ import { PINPad }             from './PINPad';
 import { PIN_LENGTH } from '@/lib/pinLength';
 import { RecoveryPanel }      from './RecoveryPanel';
 import { SetupFlow }          from './SetupFlow';
-import { BiometricHintModal } from './BiometricHintModal';
+import { BiometricHintModal, BIO_STALE_MESSAGE } from './BiometricHintModal';
 import { lsGet, LS_BIO_CRED_ID } from '@/lib/storage';
+import { setBioSession } from '@/lib/bioSession';
+import { hasPrfBlob, removePrfBlob } from '@/lib/bioPrf';
 import { useAppStore } from '@/lib/store/appStore';
 import {
   unlockVault, setupVault, verifyPinAndGetMaster,
@@ -22,7 +24,8 @@ import type { UnlockPayload } from '@/lib/vaultService';
 
 function hasBiometricCredential(): boolean {
   if (typeof window === 'undefined') return false;
-  return !!lsGet(LS_BIO_CRED_ID) && !!window.PublicKeyCredential;  // F2-07
+  // F2-07. v2.4.0: blob sidik jari permanen juga cukup (tombol tampil walau tidak ada sesi memori setelah aplikasi dibuka ulang)
+  return (!!lsGet(LS_BIO_CRED_ID) || hasPrfBlob()) && !!window.PublicKeyCredential;
 }
 
 type Panel = 'pin' | 'master' | 'seed' | 'recovery' | 'setup' | 'overwrite';
@@ -102,6 +105,30 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
       setLoading(false);
     }
   }, [onUnlocked]);
+
+  /**
+   * v2.4.0: login sidik jari. Sumber 'prf' = master password hasil dekripsi blob sidik jari permanen: bila TIDAK membuka
+   * vault, blob itu usang (mis. password sudah diganti) → buang, minta aktifkan ulang, dan jangan menghitungnya sebagai
+   * percobaan salah. Sumber memori memakai jalur master password biasa (perilaku v2.3.5).
+   */
+  const doUnlockWithBiometric = useCallback(async (pw: string, source?: 'prf') => {
+    if (source !== 'prf') { await doUnlockWithMaster(pw); return; }
+    setLoading(true); setError('');
+    try {
+      const payload = await unlockVault(pw);
+      setBioSession(pw); // kunci otomatis berikutnya di halaman ini memakai sesi memori, tanpa PRF lagi
+      onUnlocked(payload, pw);
+    } catch (e) {
+      const msg = (e as Error).message ?? '';
+      if (msg === 'Password salah') {   // satu-satunya galat unlockVault untuk kunci yang tidak cocok
+        removePrfBlob();
+        setError(BIO_STALE_MESSAGE);
+      } else {
+        setError(msg || BIO_STALE_MESSAGE);
+      }
+      setLoading(false);
+    }
+  }, [doUnlockWithMaster, onUnlocked]);
 
   const handleMasterSubmit = () => {
     if (!masterInput.trim()) { setError('Masukkan master password'); return; }
@@ -408,7 +435,7 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
         <BiometricHintModal
           mode="auth"
           onClose={() => setShowBiometric(false)}
-          onSuccess={async (pw) => { setShowBiometric(false); await doUnlockWithMaster(pw); }}
+          onSuccess={async (pw, source) => { setShowBiometric(false); await doUnlockWithBiometric(pw, source); }}
         />
       )}
     </>

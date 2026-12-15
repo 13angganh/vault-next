@@ -11,6 +11,12 @@
  *  1. Register: WebAuthn navigator.credentials.create() → simpan credentialId
  *  2. Auth: WebAuthn navigator.credentials.get() → onSuccess(masterPw dari storage)
  *
+ * v2.4.0 — SIDIK JARI PERMANEN (WebAuthn PRF, lib/bioPrf.ts): bila perangkat mendukung ekstensi PRF, master password juga
+ * disegel sebagai blob terenkripsi (kunci dari rahasia chip keamanan; rahasia itu tidak pernah disimpan) sehingga sidik
+ * jari dapat membuka vault setelah aplikasi ditutup. Urutan login: (a) sesi memori → tanpa PRF; (b) tanpa sesi memori
+ * tetapi ada blob → satu sentuhan PRF; (c) tidak ada keduanya → "Sesi biometrik belum aktif…". Tanpa dukungan PRF
+ * perilaku v2.3.5 (hanya sesi memori) tetap persis sama.
+ *
  * Penyimpanan sesi (v2.3.1 — perbaikan keamanan kritis):
  *  - Master password untuk sidik jari HANYA di memori halaman (lib/bioSession.ts). TIDAK ada lagi sessionStorage
  *    maupun localStorage `vault_bio_sess` (XOR dengan credentialId) — versi lama membuat master password dapat
@@ -19,9 +25,13 @@
  *    atau dimuat ulang. Setelahnya pengguna masuk dengan master password lagi (PIN pun hanya sesi sejak v2.3.2).
  */
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { lsGet, lsSet, LS_BIO_CRED_ID } from '@/lib/storage';
 import { setBioSession, getBioSession, clearBioSessionMemory, purgeLegacySessionSecrets } from '@/lib/bioSession';
+import {
+  hasPrfBlob, removePrfBlob, sealMasterPassword, openMasterPassword, creationPrfEnabled, markPrfUnsupported,
+  BioPrfUnavailableError, BioPrfDecryptError,
+} from '@/lib/bioPrf';
 import { Button } from '@/components/ui/primitives';
 import { X, Fingerprint, CheckCircle2, AlertCircle, Loader2, Shield } from 'lucide-react';
 
@@ -32,11 +42,21 @@ const USER_ID    = new TextEncoder().encode('vault-next-user-001');
 
 /* ── Sesi biometrik (hanya memori) ── */
 
-/** Hapus sesi biometrik: memori + sisa data versi lama di penyimpanan (dipanggil saat sidik jari dihapus di Pengaturan). */
+/**
+ * Hapus sesi biometrik: memori, blob sidik jari permanen (v2.4.0), dan sisa data versi lama di penyimpanan
+ * (dipanggil saat sidik jari dihapus di Pengaturan).
+ */
 export function clearBioSession(): void {
   clearBioSessionMemory();
+  removePrfBlob();
   purgeLegacySessionSecrets();
 }
+
+/** Pesan saat blob sidik jari permanen tidak lagi cocok (password diganti / credential berubah). */
+export const BIO_STALE_MESSAGE = 'Sidik jari perlu diaktifkan ulang. Masuk dengan master password.';
+/** Hasil registrasi: mode permanen (PRF) vs sesi (tanpa dukungan PRF). */
+export const BIO_REGISTERED_PERMANENT = 'Sidik jari aktif. Anda bisa masuk dengan sidik jari setelah aplikasi ditutup dan dibuka lagi.';
+export const BIO_REGISTERED_SESSION = 'Sidik jari aktif selama aplikasi terbuka. Perangkat ini belum mendukung login sidik jari setelah aplikasi ditutup.';
 
 /* ── Helpers ── */
 // Chunked, bukan spread sekaligus — lihat catatan yang sama di lib/crypto.ts
@@ -68,7 +88,12 @@ interface BiometricHintModalProps {
   onClose:    () => void;
   mode?:      'register' | 'auth';
   masterPw?:  string;
-  onSuccess?: (masterPw: string) => void;
+  /**
+   * Master password untuk membuka vault. `source === 'prf'` HANYA bila berasal dari blob sidik jari permanen (didekripsi
+   * lewat PRF): pemanggil perlu tahu agar blob usang (password lama) bisa dibuang bila vault tidak terbuka. Jalur sesi
+   * memori memanggil dengan SATU argumen seperti v2.3.5.
+   */
+  onSuccess?: (masterPw: string, source?: 'prf') => void;
 }
 
 export function BiometricHintModal({
@@ -79,13 +104,17 @@ export function BiometricHintModal({
 }: BiometricHintModalProps) {
   const [step,    setStep]    = useState<'idle' | 'loading' | 'success' | 'error' | 'session_expired'>('idle');
   const [errMsg,  setErrMsg]  = useState('');
+  const [permanent, setPermanent] = useState(false);
+  // credential yang sudah dibuat pada percobaan pendaftaran ini — "Coba Lagi" setelah pembatalan PRF hanya mengulang
+  // penyegelan, tidak membuat credential kedua.
+  const pending = useRef<{ credId: string; prf: boolean } | null>(null);
   const supported = isWebAuthnSupported();
 
   /* Auto-trigger auth saat modal dibuka dalam mode auth */
   useEffect(() => {
     if (mode !== 'auth' || !supported) return;
-    // Cek session (primary SS + fallback LS)
-    const hasSS = !!getBioSession();
+    // (a) sesi memori, atau (b) blob sidik jari permanen. Tidak ada keduanya → (c).
+    const hasSS = !!getBioSession() || hasPrfBlob();
     if (!hasSS) {
       setErrMsg('Sesi biometrik belum aktif. Masuk sekali dengan master password — sidik jari aktif kembali setelahnya.');
       setStep('session_expired');
@@ -101,31 +130,52 @@ export function BiometricHintModal({
     setStep('loading');
     setErrMsg('');
     try {
-      const challenge = crypto.getRandomValues(new Uint8Array(32)) as Uint8Array<ArrayBuffer>;
-      const credential = await navigator.credentials.create({
-        publicKey: {
-          challenge,
-          rp: { name: RP_NAME },
-          user: { id: USER_ID, name: USER_NAME, displayName: 'Pengguna Vault' },
-          pubKeyCredParams: [
-            { type: 'public-key', alg: -7  },
-            { type: 'public-key', alg: -257 },
-          ],
-          authenticatorSelection: {
-            authenticatorAttachment: 'platform',
-            userVerification: 'required',
-            residentKey: 'preferred',
-          },
-          timeout: 60000,
-        },
-      }) as PublicKeyCredential | null;
+      if (!pending.current) {
+        const challenge = crypto.getRandomValues(new Uint8Array(32)) as Uint8Array<ArrayBuffer>;
+        const credential = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: RP_NAME },
+            user: { id: USER_ID, name: USER_NAME, displayName: 'Pengguna Vault' },
+            pubKeyCredParams: [
+              { type: 'public-key', alg: -7  },
+              { type: 'public-key', alg: -257 },
+            ],
+            authenticatorSelection: {
+              authenticatorAttachment: 'platform',
+              userVerification: 'required',
+              residentKey: 'preferred',
+            },
+            timeout: 60000,
+            // v2.4.0: minta dukungan PRF. Hanya `prf.enabled === true` yang berarti didukung.
+            extensions: { prf: {} },
+          } as PublicKeyCredentialCreationOptions,
+        }) as PublicKeyCredential | null;
 
-      if (!credential) throw new Error('Pendaftaran dibatalkan');
+        if (!credential) throw new Error('Pendaftaran dibatalkan');
 
-      const credId = bufToB64(credential.rawId);
-      lsSet(LS_BIO_CRED_ID, credId);
-      setBioSession(masterPw); // hanya di memori (v2.3.1)
+        const credId = bufToB64(credential.rawId);
+        lsSet(LS_BIO_CRED_ID, credId);
+        removePrfBlob();           // blob milik credential sebelumnya (bila ada) tidak berlaku untuk credential baru
+        setBioSession(masterPw);   // hanya di memori (v2.3.1)
+        pending.current = { credId, prf: creationPrfEnabled(credential) };
+      }
 
+      // v2.4.0: satu get PRF tambahan (sentuhan kedua) untuk rahasia + menulis blob. Hasil PRF dari create TIDAK
+      // diandalkan (sebagian authenticator tidak mengembalikannya saat create).
+      const { credId, prf } = pending.current;
+      let sealed = false;
+      if (prf) {
+        try {
+          await sealMasterPassword(masterPw, credId);
+          sealed = true;
+        } catch (e) {
+          if (!(e instanceof BioPrfUnavailableError)) throw e;   // pembatalan dll. → galat, bisa dicoba lagi
+        }
+      }
+      if (!sealed) markPrfUnsupported(credId);
+      setPermanent(sealed);
+      pending.current = null;
       setStep('success');
     } catch (err: unknown) {
       const e = err as Error;
@@ -146,8 +196,23 @@ export function BiometricHintModal({
     setErrMsg('');
     try {
       const credId = lsGet(LS_BIO_CRED_ID);
-      if (!credId) throw new Error('Belum ada sidik jari terdaftar. Daftarkan di Pengaturan terlebih dahulu.');
+      if (!credId && !hasPrfBlob()) throw new Error('Belum ada sidik jari terdaftar. Daftarkan di Pengaturan terlebih dahulu.');
 
+      const memPw = getBioSession();
+      if (!memPw) {
+        // (b) tanpa sesi memori: blob sidik jari permanen → satu sentuhan PRF (hasPrfBlob salah → (c)).
+        if (!hasPrfBlob()) throw new Error('session_expired');
+        const pw = await openMasterPassword();
+        setStep('success');
+        setTimeout(() => {
+          onSuccess?.(pw, 'prf');
+          onClose();
+        }, 600);
+        return;
+      }
+
+      // (a) sesi memori: verifikasi sidik jari seperti v2.3.5 (tanpa PRF)
+      if (!credId) throw new Error('Belum ada sidik jari terdaftar. Daftarkan di Pengaturan terlebih dahulu.');
       const challenge = crypto.getRandomValues(new Uint8Array(32)) as Uint8Array<ArrayBuffer>;
       const assertion = await navigator.credentials.get({
         publicKey: {
@@ -173,12 +238,21 @@ export function BiometricHintModal({
       }, 600);
     } catch (err: unknown) {
       const e = err as Error;
+      if (err instanceof BioPrfDecryptError) {
+        // Blob tidak bisa dibuka dengan rahasia PRF saat ini (usang/rusak/diubah): tidak akan pernah berhasil → buang.
+        removePrfBlob();
+        setErrMsg(BIO_STALE_MESSAGE);
+        setStep('session_expired');
+        return;
+      }
       if (e.name === 'NotAllowedError') {
         setErrMsg('Verifikasi biometrik ditolak atau dibatalkan.');
       } else if (e.message === 'session_expired') {
         setErrMsg('Sesi biometrik belum aktif. Masuk sekali dengan master password terlebih dahulu — sidik jari akan aktif kembali setelahnya.');
         setStep('session_expired');
         return;
+      } else if (err instanceof BioPrfUnavailableError) {
+        setErrMsg('Verifikasi gagal.');   // PRF hilang pada credential; blob dibiarkan (bukan keputusan menghapus)
       } else {
         setErrMsg(e.message || 'Verifikasi gagal.');
       }
@@ -275,7 +349,10 @@ export function BiometricHintModal({
               {mode === 'register' ? 'Sidik jari terdaftar!' : 'Verifikasi berhasil!'}
             </p>
             {mode === 'register' && (
-              <Button variant="gold" full onClick={onClose}>Selesai</Button>
+              <>
+                <p className="bio-modal__state-text">{permanent ? BIO_REGISTERED_PERMANENT : BIO_REGISTERED_SESSION}</p>
+                <Button variant="gold" full onClick={onClose}>Selesai</Button>
+              </>
             )}
           </div>
         )}
