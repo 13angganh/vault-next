@@ -19,7 +19,7 @@ Literal kunci `vault_*` di sumber dibatasi Kontrak 2: pakai konstanta dari `lib/
 | 3 | Kritis | `recoveryHash` = SHA-256 polos frasa 55 bit | **Selesai v2.3.1** |
 | 4–7 | Tinggi | lihat di bawah | **Selesai v2.3.3** |
 | 8, 11, 12 | Sedang | lihat di bawah | **Selesai v2.3.4** |
-| 9, 10 | Sedang | lihat di bawah | **Sebagian v2.3.4** (sisa: hapus `'unsafe-inline'`; kategori/jaringan masih plaintext) |
+| 9, 10 | Sedang | lihat di bawah | **Sebagian v2.3.4** (sisa: `'unsafe-inline'` diterima sebagai sisa risiko; kategori/jaringan plaintext ditunda) |
 | 13–16 | Rendah | lihat di bawah | **Belum** |
 
 ## Tinggi (selesai di v2.3.3 — teks asli dipertahankan sebagai riwayat)
@@ -68,6 +68,12 @@ tertahan saat tab di latar belakang dan kunci tetap berlaku.
 **12. Service worker.** `public/sw.js:55` memakai `url.origin.startsWith(self.location.origin)` (cocok juga untuk `https://app.example.com.evil.tld`);
 seharusnya `url.origin !== self.location.origin`. Precache hanya `/` dan manifest (`addAll` baris ~24, galat ditelan), jadi mode offline pertama
 kali bisa gagal. Berkas beku kecuali `CACHE_VER`: perlu keputusan mengubah hash Kontrak 1.
+
+### Keputusan pemilik (2026-12-15) untuk sisa #9 dan #10
+
+- **#9:** `script-src 'unsafe-inline'` **diterima sebagai sisa risiko**. Header kini juga dikirim lewat `next.config.js` (v2.3.4).
+- **#10:** pemindahan `vault_cats`/`vault_networks` ke payload terenkripsi **ditunda sebagai pekerjaan terpisah** (butuh migrasi dan Kontrak 4).
+  Yang sudah selesai: peringatan hint tak-terenkripsi dan penolakan hint yang memuat password.
 
 ## Rendah (belum dikerjakan)
 
