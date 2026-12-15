@@ -19,7 +19,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { PDFPage } from 'pdf-lib';
-import { exportVaultPdf } from '../exportPdf';
+import { exportVaultPdf, entryPdfPairs } from '../exportPdf';
 import type { VaultEntry } from '../types';
 
 // exportVaultPdf memicu download file sungguhan (createElement('a'), click()).
@@ -161,5 +161,38 @@ describe('exportPdf — teks pengguna yang tak bisa di-encode WinAnsi tidak lagi
   it('tanpa fieldDefsFor, field kustom tidak tercetak tetapi ekspor tetap berjalan', async () => {
     const g = (await captureAllDrawnText([entri({ customFields: { nohp: '0812-7777' } })])).join('|');
     expect(g).not.toContain('0812-7777');
+  });
+});
+
+describe('exportPdf — opsi tanpa field rahasia (v2.3.3, temuan audit #6)', () => {
+  const lengkap: VaultEntry = {
+    id: 'e2', cat: 'crypto', name: 'Dompet', fav: false,
+    user: 'budi', pass: 'PasswordRahasia1', url: 'https://contoh.id', note: 'catatan biasa',
+    walletAddr: '0xALAMATPUBLIK', walletPw: 'PwDompetRahasia', seedPhrase: ['alfa', 'bravo', 'charlie'],
+    cardNo: '4111111111111111', cardCVV: '987', wifiPass: 'WifiRahasia',
+    bankAccountNo: '1234567890',
+  };
+
+  it('entryPdfPairs bawaan memuat semua field, termasuk yang rahasia (perilaku lama tidak berubah)', () => {
+    const label = entryPdfPairs(lengkap).map(([l]) => l);
+    for (const l of ['Password', 'Wallet PW', 'Seed', 'No. Kartu', 'CVV', 'WiFi Pass']) expect(label).toContain(l);
+  });
+
+  it('entryPdfPairs(excludeSecrets) membuang HANYA field rahasia; alamat wallet, rekening, username, URL, catatan tetap', () => {
+    const pairs = entryPdfPairs(lengkap, [], true);
+    const label = pairs.map(([l]) => l);
+    for (const l of ['Password', 'Wallet PW', 'Seed', 'No. Kartu', 'CVV', 'WiFi Pass']) expect(label).not.toContain(l);
+    for (const l of ['Username', 'URL', 'Catatan', 'Wallet', 'No. Rekening']) expect(label).toContain(l);
+  });
+
+  it('exportVaultPdf({ excludeSecrets }) tidak menulis satu pun nilai rahasia ke halaman; tanpa opsi, semuanya tertulis', async () => {
+    const aman = (await captureAllDrawnText([lengkap], { excludeSecrets: true })).join(' ');
+    for (const r of ['PasswordRahasia1', 'PwDompetRahasia', 'alfa', '4111111111111111', '987', 'WifiRahasia']) expect(aman).not.toContain(r);
+    expect(aman).toContain('0xALAMATPUBLIK');
+    expect(aman).toContain('TIDAK disertakan');
+
+    const penuh = (await captureAllDrawnText([lengkap])).join(' ');
+    for (const r of ['PasswordRahasia1', 'PwDompetRahasia', 'alfa', '4111111111111111', 'WifiRahasia']) expect(penuh).toContain(r);
+    expect(penuh).toContain('Hapus setelah dipakai');
   });
 });

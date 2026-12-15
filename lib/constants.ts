@@ -45,10 +45,14 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * {"session":true}). Setelah aplikasi ditutup/dimuat ulang masuk dengan master password lalu PIN diatur lagi. Skema, kripto, kunci
  * penyimpanan, dan format backup TIDAK berubah.
  *
+ * 2.3.3 = PATCH (keamanan, temuan tinggi #4–#7 AUDIT-v2.3.0.md): "Vault baru" tak lagi menimpa vault tanpa konfirmasi ketik HAPUS, DetailView/
+ * PasswordGenerator/teks sinkron menyalin lewat lib/clipboard (data rahasia dibersihkan otomatis), ekspor PDF wajib konfirmasi + opsi
+ * tanpa field rahasia, master password vault BARU minimal 12 karakter. Skema, kripto, kunci penyimpanan, dan format backup TIDAK berubah.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.3.2';
+export const APP_VERSION = '2.3.3';
 
 /** Auto-lock default timeout (menit) */
 export const AUTO_LOCK_DEFAULT_MIN = 5;

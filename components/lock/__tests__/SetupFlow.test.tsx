@@ -19,19 +19,19 @@ const confirmInput = () => screen.getByPlaceholderText('Konfirmasi password…')
 const lanjut = () => fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
 const kata = () => screen.getAllByRole('listitem').map((li) => li.querySelector('.rp-word__val')?.textContent ?? '');
 
-function isiPassword(pw = 'rahasia-uji', konfirmasi = pw) {
+function isiPassword(pw = 'rahasia-uji-12', konfirmasi = pw) {
   fireEvent.change(pwInput(), { target: { value: pw } });
   fireEvent.change(confirmInput(), { target: { value: konfirmasi } });
 }
 /** Maju sampai langkah Recovery (langkah 3). */
-function keRecovery(pw = 'rahasia-uji', hint = '') {
+function keRecovery(pw = 'rahasia-uji-12', hint = '') {
   isiPassword(pw);
   lanjut();
   if (hint) fireEvent.change(screen.getByPlaceholderText(/Contoh: nama hewan/), { target: { value: hint } });
   lanjut();
 }
 /** Maju sampai langkah Selesai (langkah 4), mencentang konfirmasi catatan. */
-function keSelesai(pw = 'rahasia-uji', hint = '') {
+function keSelesai(pw = 'rahasia-uji-12', hint = '') {
   keRecovery(pw, hint);
   fireEvent.click(screen.getByRole('checkbox'));
   lanjut();
@@ -46,39 +46,39 @@ describe('SetupFlow — langkah 1: Master Password', () => {
     expect(container.querySelectorAll('.setup-step__dot')).toHaveLength(4);
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
 
-    fireEvent.change(pwInput(), { target: { value: 'abcdef' } });
+    fireEvent.change(pwInput(), { target: { value: 'abcdefghijkl' } });
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
-    fireEvent.change(confirmInput(), { target: { value: 'abcdef' } });
+    fireEvent.change(confirmInput(), { target: { value: 'abcdefghijkl' } });
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeEnabled();
   });
 
-  it('password kurang dari 6 karakter ditolak dengan pesan, tidak berpindah langkah', () => {
+  it('password kurang dari 12 karakter ditolak dengan pesan, tidak berpindah langkah (v2.3.3, temuan #7)', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    isiPassword('abcde');
+    isiPassword('abcdefghijk');
     lanjut();
-    expect(screen.getByText('Password minimal 6 karakter')).toBeInTheDocument();
+    expect(screen.getByText('Password minimal 12 karakter')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Buat Master Password' })).toBeInTheDocument();
   });
 
-  it('tepat 6 karakter diterima', () => {
+  it('tepat 12 karakter diterima', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    isiPassword('abcdef');
+    isiPassword('abcdefghijkl');
     lanjut();
     expect(screen.getByRole('heading', { name: /Petunjuk Password/ })).toBeInTheDocument();
   });
 
   it('konfirmasi berbeda ditolak dengan pesan "Password tidak cocok"; mengetik lagi menghapus pesan', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    isiPassword('abcdef', 'abcdeg');
+    isiPassword('abcdefghijkl', 'abcdefghijkm');
     lanjut();
     expect(screen.getByText('Password tidak cocok')).toBeInTheDocument();
-    fireEvent.change(confirmInput(), { target: { value: 'abcdef' } });
+    fireEvent.change(confirmInput(), { target: { value: 'abcdefghijkl' } });
     expect(screen.queryByText('Password tidak cocok')).not.toBeInTheDocument();
   });
 
   it('menekan Enter di kolom konfirmasi sama dengan menekan Lanjut', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    isiPassword('abcdef');
+    isiPassword('abcdefghijkl');
     fireEvent.keyDown(confirmInput(), { key: 'Enter' });
     expect(screen.getByRole('heading', { name: /Petunjuk Password/ })).toBeInTheDocument();
   });
@@ -120,11 +120,11 @@ describe('SetupFlow — langkah 2: Petunjuk (opsional)', () => {
 
   it('"Kembali" ke langkah 1 mempertahankan password yang sudah diketik', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    isiPassword('rahasia-uji');
+    isiPassword('rahasia-uji-12');
     lanjut();
     fireEvent.click(screen.getByRole('button', { name: 'Kembali' }));
-    expect(pwInput().value).toBe('rahasia-uji');
-    expect(confirmInput().value).toBe('rahasia-uji');
+    expect(pwInput().value).toBe('rahasia-uji-12');
+    expect(confirmInput().value).toBe('rahasia-uji-12');
   });
 });
 
@@ -211,15 +211,15 @@ describe('SetupFlow — langkah 3: Recovery Phrase 5 kata otomatis', () => {
 });
 
 describe('SetupFlow — langkah 4: Selesai', () => {
-  it('ringkasan: password disamarkan sepanjang aslinya (min 6 titik), petunjuk, dan recovery TANPA menampilkan frasa', () => {
+  it('ringkasan: password disamarkan sepanjang aslinya (min 12 titik), petunjuk, dan recovery TANPA menampilkan frasa', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    keRecovery('abcdefgh', 'Nama kucing');
+    keRecovery('abcdefghijkl', 'Nama kucing');
     const kelimaKata = kata(); // kata yang benar-benar tampil di langkah 3
     fireEvent.click(screen.getByRole('checkbox'));
     lanjut();
 
     const ringkasan = document.querySelector('.setup-summary') as HTMLElement;
-    expect(within(ringkasan).getByText('•'.repeat(8))).toBeInTheDocument();
+    expect(within(ringkasan).getByText('•'.repeat(12))).toBeInTheDocument();
     expect(within(ringkasan).getByText('Nama kucing')).toBeInTheDocument();
     expect(within(ringkasan).getByText('5 kata (dibuat otomatis)')).toBeInTheDocument();
     // frasa tidak dibocorkan ke ringkasan. Pencocokan TEKS UTUH per elemen (bukan substring): kata acak bisa
@@ -228,24 +228,24 @@ describe('SetupFlow — langkah 4: Selesai', () => {
     expect(within(ringkasan).queryByText(kelimaKata.join(' '))).toBeNull();
   });
 
-  it('password pendek (6) tetap tampil 6 titik; petunjuk kosong tampil "(tidak diset)"', () => {
+  it('password terpendek yang diizinkan (12) tampil 12 titik; petunjuk kosong tampil "(tidak diset)"', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    keSelesai('abcdef', '');
-    expect(screen.getByText('•'.repeat(6))).toBeInTheDocument();
+    keSelesai('abcdefghijkl', '');
+    expect(screen.getByText('•'.repeat(12))).toBeInTheDocument();
     expect(screen.getByText('(tidak diset)')).toBeInTheDocument();
   });
 
   it('"Buat Vault Sekarang" memanggil onComplete(password, petunjuk, frasa) dengan frasa YANG SAMA dengan yang ditampilkan', async () => {
     const onComplete = vi.fn().mockResolvedValue(undefined);
     render(<SetupFlow onComplete={onComplete} />);
-    keRecovery('rahasia-uji', 'Nama kucing');
+    keRecovery('rahasia-uji-12', 'Nama kucing');
     const frasaTampil = kata().join(' ');
     fireEvent.click(screen.getByRole('checkbox'));
     lanjut();
 
     fireEvent.click(screen.getByRole('button', { name: /Buat Vault Sekarang/ }));
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
-    expect(onComplete).toHaveBeenCalledWith('rahasia-uji', 'Nama kucing', frasaTampil);
+    expect(onComplete).toHaveBeenCalledWith('rahasia-uji-12', 'Nama kucing', frasaTampil);
   });
 
   it('frasa setelah "Buat ulang" adalah yang dikirim (bukan frasa pertama)', async () => {

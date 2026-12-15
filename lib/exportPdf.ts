@@ -2,7 +2,9 @@ import { PDFDocument, degrees, StandardFonts, rgb } from 'pdf-lib';
 import type { VaultEntry, CustomCategory } from '@/lib/types';
 import { extraEntryRows, type FieldDefLike } from '@/lib/entryFields';
 // v2.3.0: fieldDefsFor (opsional) memberi definisi field per kategori (hasil getFieldsForCat) agar field kustom ikut tercetak berlabel benar.
-interface ExportPdfOptions { vault:VaultEntry[]; customCats:CustomCategory[]; appVersion:string; fieldDefsFor?:(cat:string)=>FieldDefLike[]; }
+// v2.3.3: excludeSecrets = PDF tanpa field rahasia (password, PIN/CVV/nomor kartu, seed phrase, kode cadangan, dst.). PDF tidak
+// terenkripsi (pdf-lib tidak mendukung enkripsi), jadi ini satu-satunya cara membuat berkas yang aman bila bocor.
+interface ExportPdfOptions { vault:VaultEntry[]; customCats:CustomCategory[]; appVersion:string; fieldDefsFor?:(cat:string)=>FieldDefLike[]; excludeSecrets?:boolean; }
 const PW=595,PH=842,M=50,LH=15,CW=PW-M*2;
 const CAT:Record<string,string>={sosmed:'Sosmed',email:'Email',bank:'Bank',game:'Game',crypto:'Crypto',kartu:'Kartu',wifi:'Wi-Fi',lainnya:'Lainnya',note:'Catatan'};
 function cl(id:string,cc:CustomCategory[]){return cc.find(c=>c.id===id)?.label??CAT[id]??id;}
@@ -11,21 +13,23 @@ function cl(id:string,cc:CustomCategory[]){return cc.find(c=>c.id===id)?.label??
  * Menambahkan yang sebelumnya TIDAK ikut backup PDF: No. Rekening, Verifikasi 2 Langkah (email), alamat per jaringan
  * (crypto), dan field kustom. Catatan dicetak UTUH (dulu dipotong diam-diam di 200 karakter).
  */
-export function entryPdfPairs(e:VaultEntry,defs:FieldDefLike[]=[]):[string,string,boolean][]{
+export function entryPdfPairs(e:VaultEntry,defs:FieldDefLike[]=[],excludeSecrets=false):[string,string,boolean][]{
   const p:[string,string,boolean][]=[];
-  if(e.user)p.push(['Username',e.user,false]);if(e.bankAccountNo)p.push(['No. Rekening',e.bankAccountNo,true]);
-  if(e.emailAddr)p.push(['Email',e.emailAddr,false]);
-  if(e.pass)p.push(['Password',e.pass,true]);if(e.url)p.push(['URL',e.url,false]);
-  if(e.note)p.push(['Catatan',e.note,false]);if(e.wifiSSID)p.push(['SSID',e.wifiSSID,false]);
-  if(e.wifiPass)p.push(['WiFi Pass',e.wifiPass,true]);if(e.cardNo)p.push(['No. Kartu',e.cardNo,true]);
-  if(e.cardHolder)p.push(['Pemegang',e.cardHolder,false]);if(e.cardExpiry)p.push(['Exp.',e.cardExpiry,false]);
-  if(e.cardCVV)p.push(['CVV',e.cardCVV,true]);if(e.walletAddr)p.push(['Wallet',e.walletAddr,true]);
-  if(e.network)p.push(['Network',e.network,false]);if(e.walletPw)p.push(['Wallet PW',e.walletPw,true]);
-  if(e.seedPhrase?.length)p.push(['Seed',e.seedPhrase.join(' '),true]);
-  for(const r of extraEntryRows(e,defs))p.push([r.label,r.value,r.mono||r.sensitive]);
+  // v2.3.3: argumen ke-4 = field rahasia; dilewati bila excludeSecrets. (mono hanya soal font, bukan kerahasiaan.)
+  const add=(l:string,v:string|undefined,mono:boolean,secret=false)=>{if(v&&!(secret&&excludeSecrets))p.push([l,v,mono]);};
+  add('Username',e.user,false);add('No. Rekening',e.bankAccountNo,true);
+  add('Email',e.emailAddr,false);
+  add('Password',e.pass,true,true);add('URL',e.url,false);
+  add('Catatan',e.note,false);add('SSID',e.wifiSSID,false);
+  add('WiFi Pass',e.wifiPass,true,true);add('No. Kartu',e.cardNo,true,true);
+  add('Pemegang',e.cardHolder,false);add('Exp.',e.cardExpiry,false);
+  add('CVV',e.cardCVV,true,true);add('Wallet',e.walletAddr,true);
+  add('Network',e.network,false);add('Wallet PW',e.walletPw,true,true);
+  if(e.seedPhrase?.length)add('Seed',e.seedPhrase.join(' '),true,true);
+  for(const r of extraEntryRows(e,defs))add(r.label,r.value,r.mono||r.sensitive,r.sensitive);
   return p;
 }
-export async function exportVaultPdf({vault,customCats,appVersion,fieldDefsFor}:ExportPdfOptions):Promise<void>{
+export async function exportVaultPdf({vault,customCats,appVersion,fieldDefsFor,excludeSecrets=false}:ExportPdfOptions):Promise<void>{
   const doc=await PDFDocument.create();
   const fB=await doc.embedFont(StandardFonts.HelveticaBold);
   const fR=await doc.embedFont(StandardFonts.Helvetica);
@@ -75,7 +79,7 @@ export async function exportVaultPdf({vault,customCats,appVersion,fieldDefsFor}:
   pg.drawRectangle({x:M,y:PH-330,width:CW,height:72,color:rgb(.9,.2,.2),opacity:.12,borderColor:rgb(.9,.3,.3),borderWidth:1});
   pg.drawText('!  DOKUMEN SENSITIF',{x:M+12,y:PH-286,size:11,font:fB,color:rgb(.95,.4,.4)});
   pg.drawText('Simpan di tempat aman. Jangan bagikan kepada siapapun.',{x:M+12,y:PH-303,size:10,font:fR,color:C.muted});
-  pg.drawText('Dokumen ini berisi password dalam format plaintext.',{x:M+12,y:PH-318,size:10,font:fR,color:C.muted});
+  pg.drawText(excludeSecrets?'Field rahasia (password, kartu, seed phrase) TIDAK disertakan.':'Dokumen ini berisi password dalam format plaintext. Hapus setelah dipakai.',{x:M+12,y:PH-318,size:10,font:fR,color:C.muted});
   wm(pg);
   // Entries
   np();
@@ -87,7 +91,7 @@ export async function exportVaultPdf({vault,customCats,appVersion,fieldDefsFor}:
     pg.drawText(safe(cl(cid,customCats)).toUpperCase(),{x:M+10,y:y-14,size:9,font:fB,color:C.gold});
     y-=32;
     for(const e of ents){
-      const pairs=entryPdfPairs(e,fieldDefsFor?fieldDefsFor(e.cat):[]);
+      const pairs=entryPdfPairs(e,fieldDefsFor?fieldDefsFor(e.cat):[],excludeSecrets);
       // Hitung total baris SETELAH wrapping (bukan cuma jumlah field) agar
       // page-break (en) tidak salah estimasi saat ada value yang di-wrap
       // jadi beberapa baris.

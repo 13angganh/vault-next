@@ -19,6 +19,7 @@ import { useState, useEffect } from 'react';
 import { X, Star, Lock, Unlock, Eye, EyeOff, Copy, Pencil, Trash2 } from 'lucide-react';
 import { useAppStore }       from '@/lib/store/appStore';
 import { saveVault }          from '@/lib/vaultService';
+import { copyToClipboard }   from '@/lib/clipboard';
 import { EntryIcon }          from '@/components/entries/EntryIcon';
 import { ConfirmDialog }      from '@/components/ui/primitives';
 import { DEFAULT_CATEGORIES } from '@/lib/types';
@@ -40,7 +41,8 @@ interface FieldRowProps {
   sensitive?:       boolean;
   isVisible?:       boolean;
   onToggleVisible?: () => void;
-  onCopy:           (value: string, label: string) => void;
+  /** v2.3.3: argumen ke-3 = data rahasia → clipboard dibersihkan otomatis (lib/clipboard) */
+  onCopy:           (value: string, label: string, sensitive?: boolean) => void;
   mono?:            boolean;
 }
 
@@ -60,7 +62,7 @@ function FieldRow({
               {isVisible ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
           )}
-          <button className="ibtn" onClick={() => onCopy(value, label)} aria-label={`Salin ${label}`} title="Salin">
+          <button className="ibtn" onClick={() => onCopy(value, label, sensitive)} aria-label={`Salin ${label}`} title="Salin">
             <Copy size={14} />
           </button>
         </div>
@@ -74,7 +76,7 @@ interface SeedSectionProps {
   seedPhrase?:     string[];
   seedShow:        boolean;
   onToggleVisible: () => void;
-  onCopy:          (value: string, label: string) => void;
+  onCopy:          (value: string, label: string, sensitive?: boolean) => void;
 }
 
 function SeedSection({ seedPhrase, seedShow, onToggleVisible, onCopy }: SeedSectionProps) {
@@ -89,7 +91,7 @@ function SeedSection({ seedPhrase, seedShow, onToggleVisible, onCopy }: SeedSect
             {seedShow ? <EyeOff size={14} /> : <Eye size={14} />}
           </button>
           {seedShow && (
-            <button className="ibtn" onClick={() => onCopy(words.join(' '), 'Seed Phrase')} aria-label="Salin seed phrase">
+            <button className="ibtn" onClick={() => onCopy(words.join(' '), 'Seed Phrase', true)} aria-label="Salin seed phrase">
               <Copy size={14} />
             </button>
           )}
@@ -136,9 +138,10 @@ export function DetailView({ entry, onClose, onEdit, onCopy }: DetailViewProps) 
   const allCats  = [...DEFAULT_CATEGORIES, ...customCats];
   const catInfo  = allCats.find((c) => c.id === entry.cat) ?? { id: entry.cat, label: entry.cat };
 
-  const copy = (text: string | undefined, label: string) => {
+  // v2.3.3 (#5): lewat lib/clipboard (bukan navigator.clipboard langsung) agar data rahasia dibersihkan otomatis.
+  const copy = (text: string | undefined, label: string, sensitive = false) => {
     if (!text) return;
-    navigator.clipboard.writeText(text).then(() => onCopy(text, label));
+    copyToClipboard(text, { sensitive }).then(() => onCopy(text, label)).catch(() => {});
   };
 
   const handleFav = async () => {

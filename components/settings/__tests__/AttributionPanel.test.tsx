@@ -47,10 +47,10 @@ describe('AttributionPanel — aplikasi', () => {
     expect(app.getByText(APP_LICENSE_TEXT)).toBeInTheDocument();
   });
 
-  it('versi yang tampil mengikuti APP_VERSION (2.3.2), bukan angka yang ditulis ulang', () => {
+  it('versi yang tampil mengikuti APP_VERSION (2.3.3), bukan angka yang ditulis ulang', () => {
     render(<AttributionPanel />);
-    expect(APP_VERSION).toBe('2.3.2');
-    expect(screen.getByText('Versi 2.3.2')).toBeInTheDocument();
+    expect(APP_VERSION).toBe('2.3.3');
+    expect(screen.getByText('Versi 2.3.3')).toBeInTheDocument();
   });
 });
 

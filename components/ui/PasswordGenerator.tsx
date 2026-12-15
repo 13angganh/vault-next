@@ -15,6 +15,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { Button, Toggle } from '@/components/ui/primitives';
 import { Copy, Check, X, RotateCw } from 'lucide-react';
 import { PasswordStrengthMeter } from '@/components/ui/PasswordStrengthMeter';
+import { copyToClipboard } from '@/lib/clipboard';
 
 const CHARS = {
   lower:  'abcdefghijklmnopqrstuvwxyz',
@@ -74,7 +75,8 @@ export function PasswordGenerator({ onUse, onClose }: PasswordGeneratorProps) {
 
   const handleCopy = async () => {
     if (!password) return;
-    await navigator.clipboard.writeText(password);
+    // v2.3.3 (#5): password hasil generator = data rahasia → clipboard dibersihkan otomatis
+    try { await copyToClipboard(password, { sensitive: true }); } catch { return; }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

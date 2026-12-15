@@ -17,11 +17,11 @@ Literal kunci `vault_*` di sumber dibatasi Kontrak 2: pakai konstanta dari `lib/
 | 1 | Kritis | Master password di sessionStorage / `vault_bio_sess` | **Selesai v2.3.1** |
 | 2 | Kritis | `vault_pin` berisi sha256(PIN) tanpa salt | **Selesai v2.3.1**; sisa risiko ditutup v2.3.2 (PIN hanya sesi) |
 | 3 | Kritis | `recoveryHash` = SHA-256 polos frasa 55 bit | **Selesai v2.3.1** |
-| 4–7 | Tinggi | lihat di bawah | **Belum** |
+| 4–7 | Tinggi | lihat di bawah | **Selesai v2.3.3** |
 | 8–12 | Sedang | lihat di bawah | **Belum** |
 | 13–16 | Rendah | lihat di bawah | **Belum** |
 
-## Tinggi (belum dikerjakan)
+## Tinggi (selesai di v2.3.3 — teks asli dipertahankan sebagai riwayat)
 
 **4. Tombol "Vault baru" di layar kunci menimpa vault tanpa pemeriksaan/konfirmasi.**
 `components/lock/LockScreen.tsx` ~baris 349 (`goPanel('setup')` → `SetupFlow` → `setupVault` di `LockScreen.tsx` ~baris 154).

@@ -9,8 +9,9 @@
  */
 
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { PasswordGenerator } from '../PasswordGenerator';
+import { cancelClipboardClear, CLIPBOARD_CLEAR_MS } from '@/lib/clipboard';
 
 const pw = () => (document.querySelector('.pw-gen__pw') as HTMLElement).textContent ?? '';
 const saklar = (label: string) => screen.getByRole('switch', { name: label });
@@ -196,5 +197,21 @@ describe('PasswordGenerator — tombol opsional (onUse / onClose)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onUse).not.toHaveBeenCalled();
+  });
+});
+
+describe('PasswordGenerator — clipboard dibersihkan otomatis (v2.3.3, temuan audit #5)', () => {
+  afterEach(() => { cancelClipboardClear(); vi.useRealTimers(); });
+
+  it('password hasil generator yang disalin dikosongkan dari clipboard setelah 30 detik', async () => {
+    const writeText = pasangClipboard();
+    render(<PasswordGenerator />);
+    const tampil = pw();
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Salin password' })); });
+    expect(writeText).toHaveBeenCalledWith(tampil);
+    await act(async () => { await vi.advanceTimersByTimeAsync(CLIPBOARD_CLEAR_MS); });
+    expect(writeText).toHaveBeenLastCalledWith('');
+    expect(writeText).toHaveBeenCalledTimes(2);
   });
 });

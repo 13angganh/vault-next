@@ -385,8 +385,8 @@ describe('LockScreen — membuat vault baru (perakitan SetupFlow → setupVault)
     m.setupVault.mockResolvedValue(undefined as never);
     const { onUnlocked } = tampil();
 
-    fireEvent.change(screen.getByPlaceholderText('Master password…'), { target: { value: 'rahasia-uji' } });
-    fireEvent.change(screen.getByPlaceholderText('Konfirmasi password…'), { target: { value: 'rahasia-uji' } });
+    fireEvent.change(screen.getByPlaceholderText('Master password…'), { target: { value: 'rahasia-uji-12' } });
+    fireEvent.change(screen.getByPlaceholderText('Konfirmasi password…'), { target: { value: 'rahasia-uji-12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.change(screen.getByPlaceholderText(/Contoh: nama hewan/), { target: { value: 'Ayah' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
@@ -397,9 +397,83 @@ describe('LockScreen — membuat vault baru (perakitan SetupFlow → setupVault)
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.click(screen.getByRole('button', { name: /Buat Vault Sekarang/ }));
 
-    await waitFor(() => expect(onUnlocked).toHaveBeenCalledWith(PAYLOAD, 'rahasia-uji'));
-    expect(m.setupVault).toHaveBeenCalledWith({ masterPw: 'rahasia-uji', hint: 'Ayah', recoveryPhrase: frasa });
-    expect(m.unlockVault).toHaveBeenCalledWith('rahasia-uji');
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalledWith(PAYLOAD, 'rahasia-uji-12'));
+    expect(m.setupVault).toHaveBeenCalledWith({ masterPw: 'rahasia-uji-12', hint: 'Ayah', recoveryPhrase: frasa });
+    expect(m.unlockVault).toHaveBeenCalledWith('rahasia-uji-12');
     expect(frasa.split(' ')).toHaveLength(5);
+  });
+});
+
+/* ───────── v2.3.3 (temuan audit #4): "Vault baru" tidak boleh menimpa vault yang ada tanpa konfirmasi ───────── */
+describe('LockScreen — "Vault baru" pada perangkat yang sudah berisi vault (v2.3.3)', () => {
+  const klikVaultBaru = () => fireEvent.click(screen.getByRole('button', { name: /Vault baru/ }));
+  const kolomKonfirmasi = () => screen.getByLabelText(/Ketik HAPUS/) as HTMLInputElement;
+  const tungguKonfirmasi = () => screen.findByLabelText(/Ketik HAPUS/); // panel berganti lewat AnimatePresence mode="wait"
+  const tombolHapus = () => screen.getByRole('button', { name: /Hapus & buat vault baru/ });
+
+  it('mengetuk "Vault baru" TIDAK langsung membuka pembuatan vault; tampil konfirmasi dengan tombol nonaktif', async () => {
+    atur({ data: true });
+    tampil();
+    klikVaultBaru();
+    await tungguKonfirmasi();
+    expect(screen.getByText('Hapus vault ini?')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Buat Master Password' })).not.toBeInTheDocument();
+    expect(tombolHapus()).toBeDisabled();
+    expect(m.setupVault).not.toHaveBeenCalled();
+  });
+
+  it('kata salah / sebagian tetap menonaktifkan tombol; "HAPUS" (huruf apa pun, spasi diabaikan) mengaktifkannya', async () => {
+    atur({ data: true });
+    tampil();
+    klikVaultBaru();
+    await tungguKonfirmasi();
+    fireEvent.change(kolomKonfirmasi(), { target: { value: 'HAPU' } });
+    expect(tombolHapus()).toBeDisabled();
+    fireEvent.change(kolomKonfirmasi(), { target: { value: ' hapus ' } });
+    expect(tombolHapus()).toBeEnabled();
+  });
+
+  it('setelah konfirmasi → alur pembuatan vault terbuka; setupVault baru dipanggil di akhir alur', async () => {
+    atur({ data: true });
+    m.setupVault.mockResolvedValue(undefined as never);
+    const { onUnlocked } = tampil();
+    klikVaultBaru();
+    await tungguKonfirmasi();
+    fireEvent.change(kolomKonfirmasi(), { target: { value: 'HAPUS' } });
+    fireEvent.click(tombolHapus());
+    expect(await screen.findByRole('heading', { name: 'Buat Master Password' })).toBeInTheDocument();
+    expect(m.setupVault).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByPlaceholderText('Master password…'), { target: { value: 'rahasia-uji-12' } });
+    fireEvent.change(screen.getByPlaceholderText('Konfirmasi password…'), { target: { value: 'rahasia-uji-12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(screen.getByRole('checkbox'));
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    fireEvent.click(screen.getByRole('button', { name: /Buat Vault Sekarang/ }));
+    await waitFor(() => expect(onUnlocked).toHaveBeenCalled());
+    expect(m.setupVault).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Kembali ke login" dari konfirmasi membatalkan tanpa menyentuh vault; konfirmasi tidak "diingat" saat dibuka lagi', async () => {
+    atur({ data: true });
+    tampil();
+    klikVaultBaru();
+    await tungguKonfirmasi();
+    fireEvent.change(kolomKonfirmasi(), { target: { value: 'HAPUS' } });
+    fireEvent.click(screen.getByRole('button', { name: /Kembali ke login/ }));
+    expect(await screen.findByRole('tab', { name: 'Password' })).toHaveAttribute('aria-selected', 'true');
+    klikVaultBaru();
+    await tungguKonfirmasi();
+    expect(kolomKonfirmasi().value).toBe('');
+    expect(tombolHapus()).toBeDisabled();
+    expect(m.setupVault).not.toHaveBeenCalled();
+  });
+
+  it('belum ada vault: pembuatan langsung tanpa konfirmasi (tidak ada yang bisa hilang)', () => {
+    atur({ data: false });
+    tampil();
+    expect(screen.getByRole('heading', { name: 'Buat Master Password' })).toBeInTheDocument();
+    expect(screen.queryByText('Hapus vault ini?')).not.toBeInTheDocument();
   });
 });

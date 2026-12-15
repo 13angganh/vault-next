@@ -17,6 +17,9 @@ interface SetupFlowProps {
   onComplete: (masterPw: string, hint: string, recoveryPhrase: string) => Promise<void>;
 }
 
+/** v2.3.3: panjang minimum master password untuk vault BARU (sebelumnya 6). */
+export const MIN_MASTER_PW_LENGTH = 12;
+
 type Step = 'password' | 'hint' | 'recovery' | 'done';
 
 export function SetupFlow({ onComplete }: SetupFlowProps) {
@@ -40,7 +43,9 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
 
   const handlePasswordNext = () => {
     setError('');
-    if (pw.length < 6) { setError('Password minimal 6 karakter'); return; }
+    // v2.3.3: master password = satu-satunya penghalang offline bila penyimpanan browser tersalin → minimal 12 karakter.
+    // Hanya berlaku untuk vault BARU; vault lama dengan password lebih pendek tetap bisa dibuka (tidak ada pemeriksaan di unlock).
+    if (pw.length < MIN_MASTER_PW_LENGTH) { setError(`Password minimal ${MIN_MASTER_PW_LENGTH} karakter`); return; }
     if (pw !== pwConfirm) { setError('Password tidak cocok'); return; }
     setStep('hint');
   };

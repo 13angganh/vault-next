@@ -12,6 +12,7 @@ import { useAppStore }        from '@/lib/store/appStore';
 import { exportBackup, importBackup, saveVault } from '@/lib/vaultService';
 import { lsSet, LS_BACKUP }  from '@/lib/storage';
 import { exportVaultPdf }    from '@/lib/exportPdf';
+import { copyToClipboard }   from '@/lib/clipboard';
 import { getFieldsForCat }   from '@/components/entries/EntryForm';
 import { APP_VERSION }       from '@/lib/constants';
 import { Button, ErrorState, ConfirmDialog }  from '@/components/ui/primitives';
@@ -31,6 +32,8 @@ export function BackupModal({ onClose }: BackupModalProps) {
   const [exporting,    setExporting]    = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [exportPdfDone,setExportPdfDone]= useState(false);
+  // v2.3.3 (#6): PDF lengkap = seluruh data dalam teks polos → wajib konfirmasi eksplisit
+  const [confirmPdf,   setConfirmPdf]   = useState(false);
   const [exportDone,  setExportDone]  = useState(false);
   const [exportError, setExportError] = useState('');
 
@@ -93,7 +96,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
     setImportResult(''); setImportError('');
   };
 
-  const handleExportPdf = async () => {
+  const handleExportPdf = async (excludeSecrets = false) => {
     if (!store.masterPw || !store.vaultMeta) return;
     setExportingPdf(true); setExportPdfDone(false);
     try {
@@ -101,6 +104,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
         vault: store.vault, customCats: store.customCats, appVersion: APP_VERSION,
         // v2.3.0: field kustom/2FA/jaringan ikut tercetak dengan label yang sama seperti di form
         fieldDefsFor: (cat) => getFieldsForCat(cat, store.customCats, store.defaultCatFieldOverrides),
+        excludeSecrets,
       });
       setExportPdfDone(true);
       lsSet(LS_BACKUP, String(Date.now()));
@@ -231,7 +235,10 @@ export function BackupModal({ onClose }: BackupModalProps) {
   };
 
   const handleSyncCopy = async () => {
-    await navigator.clipboard.writeText(syncText);
+    // v2.3.3 (#5): lewat lib/clipboard. Teks sinkron adalah backup TERENKRIPSI (butuh master password pengirim), jadi tidak
+    // ditandai rahasia; tetapi penyalinan lewat pembungkus membatalkan pembersihan tertunda milik salinan rahasia sebelumnya
+    // (kalau tidak, clipboard bisa terhapus di tengah proses tempel ke perangkat lain).
+    try { await copyToClipboard(syncText); } catch { return; }
     setSyncCopied(true);
     setTimeout(() => setSyncCopied(false), 2000);
   };
@@ -337,12 +344,19 @@ export function BackupModal({ onClose }: BackupModalProps) {
                 {exporting ? 'Membuat backup…' : <><Download size={14} /> Unduh Backup (.vault)</>}
               </Button>
               <Button variant="ghost" className="backup-action-btn"
-                onClick={handleExportPdf}
+                onClick={() => handleExportPdf(true)}
                 disabled={exporting || exportingPdf || !store.vaultMeta}
                 loading={exportingPdf}
-                title="PDF berisi semua data vault — simpan di tempat aman"
+                title="PDF tanpa password, kartu, dan seed phrase"
               >
-                {exportPdfDone ? <><Check size={14}/> PDF Tersimpan!</> : exportingPdf ? 'Membuat PDF…' : <><Download size={14}/> Export PDF</>}
+                {exportPdfDone ? <><Check size={14}/> PDF Tersimpan!</> : exportingPdf ? 'Membuat PDF…' : <><Download size={14}/> Export PDF (tanpa data rahasia)</>}
+              </Button>
+              <Button variant="ghost" className="backup-action-btn"
+                onClick={() => setConfirmPdf(true)}
+                disabled={exporting || exportingPdf || !store.vaultMeta}
+                title="PDF berisi semua data vault tanpa enkripsi — simpan di tempat aman"
+              >
+                <Download size={14}/> Export PDF lengkap (tidak terenkripsi)
               </Button>
             </div>
 
@@ -554,6 +568,17 @@ export function BackupModal({ onClose }: BackupModalProps) {
       }
       confirmLabel="Ganti Vault"
       variant="danger"
+    />
+
+    {/* ── Confirm: Export PDF lengkap (#6) ── */}
+    <ConfirmDialog
+      open={confirmPdf}
+      onCancel={() => setConfirmPdf(false)}
+      onConfirm={() => { setConfirmPdf(false); void handleExportPdf(false); }}
+      title="Ekspor PDF tidak terenkripsi?"
+      message="PDF ini memuat SEMUA data dalam teks polos, termasuk password, nomor kartu, CVV, dan seed phrase. Berkas akan masuk ke folder Unduhan dan dapat ikut tersinkron ke cloud. Siapa pun yang memegang berkas ini bisa membaca semuanya. Hapus berkas (dan salinannya di cloud/Sampah) setelah dipakai. Untuk cadangan yang aman, pakai Unduh Backup (.vault)."
+      confirmLabel="Ekspor PDF lengkap"
+      variant="warning"
     />
 
     {/* ── Confirm: Sinkron Terima (Ganti Vault) ── */}

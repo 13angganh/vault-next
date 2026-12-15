@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { DUR, EASE } from '@/lib/animation';
 import { Button } from '@/components/ui/primitives';
@@ -25,7 +25,10 @@ function hasBiometricCredential(): boolean {
   return !!lsGet(LS_BIO_CRED_ID) && !!window.PublicKeyCredential;  // F2-07
 }
 
-type Panel = 'pin' | 'master' | 'seed' | 'recovery' | 'setup';
+type Panel = 'pin' | 'master' | 'seed' | 'recovery' | 'setup' | 'overwrite';
+
+/** v2.3.3: kata yang harus diketik sebelum vault yang sudah ada boleh ditimpa vault baru. */
+export const OVERWRITE_CONFIRM_WORD = 'HAPUS';
 
 const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCKOUT_MS   = 5 * 60 * 1000;
@@ -62,6 +65,9 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
   const [masterInput, setMasterInput] = useState('');
   const [masterShow,  setMasterShow]  = useState(false);
   const [seedInput,   setSeedInput]   = useState('');
+  // v2.3.3 (#4): "Vault baru" pada perangkat yang SUDAH berisi vault menimpa vault lama secara permanen.
+  const [overwriteInput, setOverwriteInput] = useState('');
+  const overwriteOk = useRef(false);
 
   const hint           = getVaultHint();
   const pinLocked      = Date.now() < pinLockedUntil;
@@ -80,7 +86,8 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
 
   const goPanel = useCallback((p: Panel) => {
     setPanel(p); setError(''); setLoading(false);
-    clearPin(); setMasterInput(''); setSeedInput('');
+    clearPin(); setMasterInput(''); setSeedInput(''); setOverwriteInput('');
+    if (p !== 'setup') overwriteOk.current = false; // izin menimpa hanya berlaku selama alur pembuatan vault baru
   }, [clearPin]);
 
   const doUnlockWithMaster = useCallback(async (masterPw: string) => {
@@ -151,10 +158,20 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
   };
 
   const handleSetupComplete = async (masterPw: string, hintStr: string, recovery: string) => {
+    // v2.3.3 (#4): pertahanan berlapis — jangan pernah menulis di atas vault yang ada tanpa konfirmasi eksplisit.
+    if (hasVaultData() && !overwriteOk.current) throw new Error('Vault sudah ada');
     await setupVault({ masterPw, hint: hintStr, recoveryPhrase: recovery });
     const payload = await unlockVault(masterPw);
     onUnlocked(payload, masterPw);
   };
+
+  const confirmOverwrite = () => {
+    if (overwriteInput.trim().toUpperCase() !== OVERWRITE_CONFIRM_WORD) return;
+    overwriteOk.current = true;
+    goPanel('setup');
+  };
+  // Tautan "Vault baru": vault kosong langsung ke pembuatan; vault yang sudah ada wajib lewat konfirmasi.
+  const startNewVault = () => goPanel(hasVaultData() ? 'overwrite' : 'setup');
 
   const hasPin   = hasPinSetup();
   const showTabs = panel === 'pin' || panel === 'master' || panel === 'seed';
@@ -166,7 +183,7 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
 
   return (
     <>
-      <div className={`ls ls2${panel === 'setup' || panel === 'recovery' ? ' ls2--tall' : ''}${panel === 'pin' ? ' ls2--pin' : ''}`}>
+      <div className={`ls ls2${panel === 'setup' || panel === 'recovery' || panel === 'overwrite' ? ' ls2--tall' : ''}${panel === 'pin' ? ' ls2--pin' : ''}`}>
         <div className="ls2-sp" aria-hidden="true" />
         <button className="ls-theme-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}>
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
@@ -319,6 +336,40 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
             </motion.div>
           )}
 
+          {/* ── Konfirmasi menimpa vault yang ada (#4) ── */}
+          {panel === 'overwrite' && (
+            <motion.div className="ls-panel" key="panel-overwrite"
+              initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+              animate={prefersReduced ? {} : { opacity: 1, y: 0 }}
+              exit={prefersReduced ? {} : { opacity: 0, y: -8 }}
+              transition={{ duration: DUR.normal, ease: EASE.out }}>
+              <div className="ls-section-title">Hapus vault ini?</div>
+              <p className="ls-hint">
+                Membuat vault baru akan <strong>menghapus permanen</strong> seluruh data di perangkat ini, termasuk seed phrase dan
+                password. Tanpa file backup, data tidak bisa dipulihkan. Bila Anda hanya lupa password, pakai &quot;Lupa password?&quot;.
+              </p>
+              <div className="ls-field">
+                <label className="ls-label" htmlFor="ls-overwrite-word">Ketik {OVERWRITE_CONFIRM_WORD} untuk melanjutkan</label>
+                <input
+                  id="ls-overwrite-word"
+                  className="ls-input"
+                  type="text"
+                  value={overwriteInput}
+                  onChange={(e) => setOverwriteInput(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && confirmOverwrite()}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                />
+              </div>
+              <Button variant="danger" full onClick={confirmOverwrite}
+                disabled={overwriteInput.trim().toUpperCase() !== OVERWRITE_CONFIRM_WORD}>
+                Hapus &amp; buat vault baru
+              </Button>
+            </motion.div>
+          )}
+
           {/* ── Setup Baru ── */}
           {panel === 'setup' && (
             <motion.div className="ls-panel" key="panel-setup"
@@ -339,14 +390,14 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
         )}
 
         <div className="ls2-links">
-          {panel === 'recovery' || panel === 'setup' ? (
+          {panel === 'recovery' || panel === 'setup' || panel === 'overwrite' ? (
             <button className="ls2-link" onClick={() => goPanel(hasPinSetup() ? 'pin' : 'master')}>
               <ArrowLeft size={13} /> Kembali ke login
             </button>
           ) : (
             <>
               <button className="ls2-link" onClick={() => goPanel('recovery')}><RefreshCw size={13} /> Lupa password?</button>
-              <button className="ls2-link" onClick={() => goPanel('setup')}><Plus size={13} /> Vault baru</button>
+              <button className="ls2-link" onClick={startNewVault}><Plus size={13} /> Vault baru</button>
             </>
           )}
         </div>

@@ -5,6 +5,43 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.3.3 — Temuan tinggi #4–#7: Vault baru, clipboard, ekspor PDF, master password (2026-12-15)
+
+**PATCH (keamanan).** Mengerjakan temuan **tinggi #4–#7** dari `AUDIT-v2.3.0.md`. Skema `VaultEntry`, kripto (`lib/crypto.ts`), kunci
+penyimpanan, dan format backup `.vault` TIDAK berubah; tanpa dependensi baru. Berkas beku tidak disentuh.
+
+### Diperbaiki
+- **#4 "Vault baru" menimpa vault tanpa konfirmasi.** Di layar kunci, tautan itu langsung membuka pembuatan vault dan `setupVault` menulis
+  di atas `vault_data`/`vault_meta` — siapa pun yang memegang perangkat (atau salah ketuk) bisa menghapus vault berisi seed phrase.
+  Kini, bila sudah ada vault, tautan membuka panel konfirmasi: harus mengetik **HAPUS** (huruf besar/kecil dan spasi tepi diabaikan) sebelum
+  alur pembuatan terbuka; "Kembali ke login" membatalkan dan konfirmasi tidak "diingat". Lapis kedua: `handleSetupComplete` menolak
+  menulis bila vault ada dan konfirmasi belum diberikan. Perangkat tanpa vault tidak berubah (langsung ke pembuatan).
+- **#5 Salin ke clipboard tanpa pembersihan.** `DetailView` (password, PIN/CVV/nomor kartu, password wallet/Wi-Fi, seed phrase) dan
+  `PasswordGenerator` memanggil `navigator.clipboard.writeText` langsung sehingga melewati `lib/clipboard.ts`. Kini keduanya memakai
+  `copyToClipboard` (rahasia → dikosongkan setelah 30 dtk; username/URL/dst. tidak). Teks sinkron (`BackupModal`) adalah backup TERENKRIPSI,
+  jadi tidak ditandai rahasia, tetapi disalin lewat pembungkus agar tidak terhapus oleh jadwal pembersihan milik salinan rahasia sebelumnya.
+  Kegagalan menulis clipboard kini tidak lagi menjadi penolakan Promise tak tertangani di ketiga tempat.
+- **#6 Ekspor PDF berisi semua data polos tanpa konfirmasi.** Tombol "Export PDF" kini dua: **"Export PDF (tanpa data rahasia)"** (langsung;
+  tanpa password, PIN/CVV/nomor kartu, password wallet/Wi-Fi, seed phrase, kode cadangan, dan field rahasia kustom — alamat wallet,
+  username, URL, catatan, nomor rekening tetap) dan **"Export PDF lengkap (tidak terenkripsi)"** yang wajib melewati dialog peringatan
+  (isi polos, masuk Unduhan/cloud sync, hapus berkas setelah dipakai, saran memakai `.vault`). Sampul PDF mencatat mode dan mengingatkan
+  menghapus berkas. `exportVaultPdf({ excludeSecrets })` dan `entryPdfPairs(e, defs, excludeSecrets)` baru.
+- **#7 Master password minimal hanya 6 karakter.** Vault BARU kini wajib ≥ **12 karakter** (`MIN_MASTER_PW_LENGTH` di `SetupFlow`).
+  Vault lama dengan password lebih pendek tetap terbuka normal (tidak ada pemeriksaan di jalur unlock; tidak ada fitur ganti password).
+
+### Batas yang diketahui / tidak dikerjakan
+- **PDF tetap TIDAK terenkripsi** pada mode lengkap: `pdf-lib` tidak mendukung enkripsi dan menambah dependensi bertentangan dengan kontrak
+  "tanpa dependensi baru". Mitigasinya adalah opsi tanpa rahasia + peringatan eksplisit. Enkripsi PDF dengan password dapat dipertimbangkan terpisah.
+- Panjang 12 hanya dipaksa saat membuat vault; belum ada alur "ubah master password" (temuan #14), jadi vault lama yang lemah belum bisa
+  dinaikkan tanpa membuat vault baru + impor backup.
+- Temuan sedang (#8–#12) dan rendah (#13–#16) belum dikerjakan.
+
+### Pengujian
+- Tes baru/diubah: `LockScreen` (+5, konfirmasi menimpa), `DetailViewClipboard` (baru, 5), `BackupModalPdf` (baru, 3), `PasswordGenerator` (+1), `exportPdf` (+3),
+  `SetupFlow` (batas 12), dan `AttributionPanel` (versi). Tes regresi ditulis dan dibuktikan GAGAL pada kode lama (sumber dikembalikan sementara: 11 tes baru/diubah gagal, lalu lulus lagi).
+
+---
+
 ## v2.3.2 — PIN hanya berlaku selama aplikasi terbuka (2026-12-15)
 
 **PATCH (keamanan, lanjutan temuan kritis 2) + perubahan perilaku yang disengaja.** Skema `VaultEntry`, kripto (`lib/crypto.ts`), kunci

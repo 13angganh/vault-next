@@ -181,7 +181,7 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 | Fitur | Keterangan |
 |---|---|
 | PIN 6 digit (hanya sesi, sejak v2.3.2) | Login cepat selama aplikasi terbuka (kunci otomatis/manual tetap bisa dibuka dengan PIN), masuk otomatis di digit ke-6; lockout setelah salah berulang. **Tidak disimpan di disk**: setelah aplikasi ditutup/dimuat ulang masuk dengan Master Password, lalu aplikasi menawarkan membuat PIN lagi. PIN lama dari versi sebelumnya dibuang saat aplikasi dimuat |
-| Master Password | Fallback login jika PIN tidak tersedia |
+| Master Password | Fallback login jika PIN tidak tersedia. Vault baru: minimal 12 karakter (sejak v2.3.3) |
 | Recovery Phrase | 5 kata acak otomatis saat membuat vault; vault lama (frasa diketik manual) tetap bisa dipulihkan |
 | Biometrik (WebAuthn) | Fingerprint / Face ID via platform authenticator. Sejak v2.3.1 aktif selama aplikasi tetap terbuka; setelah ditutup/dimuat ulang masuk dulu dengan master password |
 | Auto-lock | Timer kunci otomatis (pilihan durasi di Pengaturan) |
@@ -225,8 +225,12 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
   memori proses halaman yang sedang terbuka di luar jangkauan.
 - **Mitigasi bagi pengguna:** jaga perangkat (enkripsi disk, kunci layar, tanpa malware), pakai master password
   panjang dan unik, simpan frasa 5 kata di tempat aman terpisah dari perangkat, jangan difoto atau dibagikan.
-- Temuan keamanan lain dari audit v2.3.0 (tombol "Vault baru" yang menimpa vault, clipboard di DetailView, ekspor PDF
-  tanpa enkripsi, minimal master password 6 karakter, CSP/header, service worker) belum dikerjakan; lihat `AUDIT-v2.3.0.md`.
+- **Temuan tinggi #4–#7 (v2.3.3):** "Vault baru" pada perangkat yang sudah berisi vault wajib konfirmasi ketik HAPUS; salin dari
+  `DetailView` dan generator password kini dibersihkan otomatis; ekspor PDF lengkap wajib konfirmasi dan tersedia opsi tanpa field
+  rahasia (PDF tetap TIDAK terenkripsi: `pdf-lib` tak mendukungnya — hapus berkas setelah dipakai); vault BARU wajib master
+  password ≥ 12 karakter (vault lama tidak dipaksa).
+- Temuan keamanan lain dari audit v2.3.0 (sedang #8–#12: normalisasi recovery phrase, CSP/header, metadata plaintext, seed
+  auto-hide, service worker; rendah #13–#16) belum dikerjakan; lihat `AUDIT-v2.3.0.md`.
 
 ---
 
