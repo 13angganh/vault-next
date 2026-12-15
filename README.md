@@ -3,7 +3,7 @@
 **PWA pengelola kata sandi offline** berbasis Next.js (App Router), TypeScript strict, Zustand, dan enkripsi AES-256-GCM.
 Nama lama: Vault Next (repo GitHub tetap `vault-next`).
 
-> **Versi saat ini:** v2.3.0 (field kustom/2FA/jaringan tampil di kartu, clipboard otomatis bersih, impor CSV)  
+> **Versi saat ini:** v2.3.5 (perbaikan keamanan audit v2.3.0; ubah master password; hapus semua data)  
 > **Repo:** https://github.com/13angganh/vault-next  
 > **Deploy:** Vercel (auto-deploy dari GitHub push)  
 > **Riwayat perubahan:** [CHANGELOG.md](CHANGELOG.md)
@@ -233,7 +233,11 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
   dikirim Next sendiri (`'unsafe-inline'` pada script-src masih ada); petunjuk password diberi peringatan tak-terenkripsi dan tak boleh memuat
   password (kategori/jaringan kustom masih plaintext); seed auto-hide 30 dtk, `autoCorrect` mati, auto-lock andal setelah tab dibekukan;
   service worker: cek origin eksak + precache lebih andal.
-- Temuan rendah #13–#16 belum dikerjakan; lihat `AUDIT-v2.3.0.md`.
+- **Temuan rendah #13–#16 (v2.3.5):** `npm audit` bersih (dua dependensi transitif dinaikkan); **Ubah master password** di Pengaturan → Keamanan
+  (re-enkripsi atomik; PIN sesi dan sesi sidik jari direset; frasa pemulihan wajib dimasukkan agar tetap berlaku; salinan backup di perangkat
+  yang masih memakai password lama dibuang — berkas `.vault` yang sudah diunduh tidak terjangkau, buat yang baru dan hapus yang lama);
+  **Hapus semua data** di Pengaturan → Data & cadangan (ketik HAPUS; kini juga menghapus jaringan kustom); aktivitas auto-lock di-throttle 1 dtk
+  dan halaman utama tidak lagi di-render ulang pada setiap pembaruan store. Semua temuan audit kini selesai atau diputuskan (#9 sisa risiko, #10 ditunda).
 
 ---
 

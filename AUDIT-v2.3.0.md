@@ -20,7 +20,10 @@ Literal kunci `vault_*` di sumber dibatasi Kontrak 2: pakai konstanta dari `lib/
 | 4–7 | Tinggi | lihat di bawah | **Selesai v2.3.3** |
 | 8, 11, 12 | Sedang | lihat di bawah | **Selesai v2.3.4** |
 | 9, 10 | Sedang | lihat di bawah | **Sebagian v2.3.4** (sisa: `'unsafe-inline'` diterima sebagai sisa risiko; kategori/jaringan plaintext ditunda) |
-| 13–16 | Rendah | lihat di bawah | **Belum** |
+| 13 | Rendah | Dependensi rentan | **Selesai v2.3.5** (`npm audit fix` mogok → `npm update` 2 paket; hash lock Kontrak 1 diganti atas persetujuan) |
+| 14 | Rendah | Tidak ada "ubah master password" | **Selesai v2.3.5** (`changeMasterPassword`, atomik; PIN/biometrik sesi direset; backup lama di penyimpanan dibuang) |
+| 15 | Rendah | `clearAllVaultData` tak dipakai / melewatkan `LS_NETWORKS` | **Selesai v2.3.5** (dibungkus `wipeAllVaultData` + UI "Hapus semua data"; `storage.ts` tidak diubah) |
+| 16 | Rendah | Pemborosan render | **Selesai v2.3.5** (throttle 1 dtk + selector sempit) |
 
 ## Tinggi (selesai di v2.3.3 — teks asli dipertahankan sebagai riwayat)
 
@@ -75,7 +78,7 @@ kali bisa gagal. Berkas beku kecuali `CACHE_VER`: perlu keputusan mengubah hash 
 - **#10:** pemindahan `vault_cats`/`vault_networks` ke payload terenkripsi **ditunda sebagai pekerjaan terpisah** (butuh migrasi dan Kontrak 4).
   Yang sudah selesai: peringatan hint tak-terenkripsi dan penolakan hint yang memuat password.
 
-## Rendah (belum dikerjakan)
+## Rendah (selesai di v2.3.5 — teks asli dipertahankan sebagai riwayat)
 
 **13. Dependensi rentan** (`npm audit --omit=dev`): `source-map-js` (high, DoS event-loop) dan `baseline-browser-mapping` (moderate, DoS).
 Perbaikan: `npm audit fix` lalu jalankan seluruh tes dan build; pastikan lockfile berubah minimal.

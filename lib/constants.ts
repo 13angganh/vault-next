@@ -49,10 +49,15 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * PasswordGenerator/teks sinkron menyalin lewat lib/clipboard (data rahasia dibersihkan otomatis), ekspor PDF wajib konfirmasi + opsi
  * tanpa field rahasia, master password vault BARU minimal 12 karakter. Skema, kripto, kunci penyimpanan, dan format backup TIDAK berubah.
  *
+ * 2.3.5 = PATCH (temuan rendah #13–#16 AUDIT-v2.3.0.md): dua dependensi transitif rentan dinaikkan (npm audit bersih), fitur "Ubah master
+ * password" (re-enkripsi atomik, PIN/biometrik sesi direset), "Hapus semua data" di Pengaturan (wipeAllVaultData, menutup celah
+ * vault_networks), throttle aktivitas auto-lock + selector sempit di app/page.tsx. Skema, kripto, kunci penyimpanan, dan format
+ * backup TIDAK berubah.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.3.4';
+export const APP_VERSION = '2.3.5';
 
 /** v2.3.3: panjang minimum master password (vault baru dan, sejak v2.3.5, saat mengubah master password). */
 export const MIN_MASTER_PW_LENGTH = 12;

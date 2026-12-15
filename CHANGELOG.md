@@ -5,6 +5,52 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.3.5 — Temuan rendah #13–#16 (2026-12-15)
+
+**PATCH (keamanan + perawatan).** Mengerjakan temuan **rendah #13–#16** dari `AUDIT-v2.3.0.md`; tes regresi gagal lebih dulu, satu commit per
+temuan. Skema `VaultEntry`, kripto (`lib/crypto.ts`), kunci penyimpanan, dan format backup `.vault` TIDAK berubah; tanpa dependensi baru
+(`package.json` tidak berubah). `lib/storage.ts` dan berkas beku lain tidak disentuh.
+
+**Keputusan sadar mengubah hash Kontrak 1 (disetujui pemilik):** hanya baseline `package-lock.json` di `lib/__tests__/dataCompat.test.ts`
+(temuan #13). Hash lama: `55893dac…b8857`; hash baru: `10518f8d…74f87`.
+
+### Diperbaiki
+- **#13 Dependensi rentan.** `source-map-js` 1.2.1 → 1.3.0 (GHSA-68fv-2mgg-jv7q, high) dan `baseline-browser-mapping` 2.10.25 → 2.11.44
+  (GHSA-w5vr-8v7q-w6rv, moderate); keduanya transitif, di dalam rentang semver yang ada. `npm audit fix` gagal dengan galat internal npm 10.9.9
+  (`Cannot read properties of null (reading 'edgesOut')`), jadi dipakai `npm update source-map-js baseline-browser-mapping --package-lock-only`
+  → hanya 2 entri lock yang berubah. `npm audit --omit=dev`: 0 kerentanan. Tes baru `dependencyAudit.test.ts` mengunci versi minimum.
+- **#14 Ubah master password** (Pengaturan → Keamanan → "Ubah master password"). `changeMasterPassword()` di `lib/vaultService.ts`:
+  memverifikasi password lama dengan mendekripsi `vault_data`; bila vault punya frasa pemulihan, frasa WAJIB dimasukkan (terbukti benar dan
+  memang menyimpan password lama) lalu `encMasterBySeed` dienkripsi ulang — atau pengguna yang kehilangan frasa memilih membuang pemulihan;
+  seluruh payload + `vault_meta` dienkripsi ulang, dan hasilnya diuji buka dengan password baru SEBELUM penyimpanan disentuh. **Atomik:**
+  dua penulisan (`vault_data`, `vault_meta`); bila yang kedua gagal (mis. kuota), yang pertama dikembalikan persis → vault lama tetap terbuka.
+  Sesudahnya: PIN sesi dibuang (penanda preferensi dipertahankan agar PIN bisa dibuat lagi), sesi sidik jari di memori diganti password baru
+  (atau dikosongkan bila sidik jari tak terdaftar), dan **salinan backup terakhir di penyimpanan (`vault_bkp_data` + penanda waktu) dibuang**
+  karena masih terenkripsi password lama — kalau tidak, password yang bocor tetap membuka seluruh isi vault lewat salinan itu. Password baru
+  ≥ 12 karakter, berbeda dari yang lama; petunjuk tak boleh memuat password. `MIN_MASTER_PW_LENGTH` dipindah ke `lib/constants.ts`
+  (`SetupFlow` tetap mengekspornya).
+- **#15 `clearAllVaultData` tidak dipakai dan melewatkan `vault_networks`.** Berkas `lib/storage.ts` beku, jadi dibungkus di lapisan layanan:
+  `wipeAllVaultData()` memanggilnya lalu menghapus `LS_NETWORKS`, PIN sesi + penanda, sesi biometrik, dan sisa rahasia lama (tema
+  dipertahankan). UI: baris "Hapus semua data" (Pengaturan → Data & cadangan) → panel peringatan + anjuran backup + konfirmasi ketik
+  **HAPUS**, lalu halaman dimuat ulang. Tes penjaga memeriksa SEMUA konstanta `LS_`/`SS_` di `storage.ts`, sehingga kunci baru yang lupa
+  dihapus membuat tes gagal.
+- **#16 Pemborosan render.** `AutoLockManager` kini mencatat aktivitas paling sering sekali per 1 dtk (`ACTIVITY_THROTTLE_MS`; aktivitas pertama
+  langsung) — sebelumnya satu pembaruan store per `mousemove`/`scroll`. `app/page.tsx` hanya berlangganan `isUnlocked` (aksi dibaca lewat
+  `useAppStore.getState()`), jadi pembaruan store lain tidak lagi me-render ulang `LockScreen`/`AppShell`.
+
+### Batas yang diketahui / tidak dikerjakan
+- Berkas `.vault` yang pernah diunduh tetap dienkripsi dengan password LAMA dan tidak terjangkau aplikasi: setelah mengubah password,
+  buat backup baru dan hapus yang lama. Salinan sinkron teks yang pernah dibagikan sama.
+- Mengubah password tidak membuat frasa pemulihan baru; frasa yang sama tetap berlaku (kini menghasilkan password baru). Pengguna yang
+  membuang pemulihan tidak punya jalur frasa lagi (belum ada fitur "buat frasa pemulihan" setelah setup).
+- Temuan #9 (`'unsafe-inline'`) diterima sebagai sisa risiko dan #10 (kategori/jaringan plaintext) ditunda — tidak berubah.
+
+### Pengujian
+- Tes baru: `changeMasterPassword` (15, termasuk atomik dan vault lama tetap terbuka), `ChangeMasterPasswordPanel` (11), `wipeAllVaultData` (4),
+  `WipeDataPanel` (4), `AutoLockThrottle` (4), `app/page` (3), `dependencyAudit` (2).
+
+---
+
 ## v2.3.4 — Temuan sedang #8–#12 (2026-12-15)
 
 **PATCH (keamanan).** Mengerjakan temuan **sedang #8–#12** dari `AUDIT-v2.3.0.md`, tes gagal lebih dulu. Skema, kripto, kunci
