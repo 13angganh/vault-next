@@ -15,8 +15,8 @@ import { purgeLegacySessionSecrets, clearBioSessionMemory, rememberForBiometric 
 import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
 import {
   lsGet, lsSet, lsRemove, lsGetJson, lsSetJson,
-  saveVaultData, loadVaultData, hasVaultData,
-  LS_KEY, LS_META, LS_PIN, LS_BACKUP, LS_BKPDATA, LS_PIN_SKIPPED,
+  saveVaultData, loadVaultData, hasVaultData, clearAllVaultData,
+  LS_KEY, LS_META, LS_PIN, LS_BACKUP, LS_NETWORKS, LS_BKPDATA, LS_PIN_SKIPPED,
 } from '@/lib/storage';
 import type {
   VaultEntry, VaultMeta, CustomCategory, CategoryFieldDef, CryptoNetworkOption,
@@ -384,6 +384,26 @@ export async function changeMasterPassword(opts: ChangeMasterPasswordOptions): P
   clearBioSessionMemory();
   rememberForBiometric(newPw);
   return newMeta;
+}
+
+// ─── Hapus semua data (temuan #15, v2.3.5) ────────────────────────────────────
+
+/**
+ * Menghapus SELURUH data vault dari perangkat ini: vault terenkripsi, meta, PIN, biometrik, kategori/jaringan kustom,
+ * backup terakhir, dan pengaturan terkait. Tidak bisa dibatalkan.
+ *
+ * `clearAllVaultData` (lib/storage.ts) beku (hash Kontrak 1) dan tidak menghapus `vault_networks`; fungsi ini
+ * membungkusnya dan menutup celah itu tanpa menyentuh berkas beku. Tes `wipeAllVaultData.test.ts` memeriksa SEMUA
+ * konstanta kunci di storage.ts, jadi kunci baru yang lupa dihapus akan membuat tes gagal. Preferensi tampilan
+ * (tema, gaya navigasi) sengaja dipertahankan. Pemanggil di UI menyusul dengan memuat ulang halaman agar state
+ * Zustand yang masih berisi data ikut bersih.
+ */
+export function wipeAllVaultData(): void {
+  clearAllVaultData();
+  lsRemove(LS_NETWORKS);      // celah clearAllVaultData
+  removePin();                // PIN sesi (memori) + penanda + sisa panjang PIN
+  clearBioSessionMemory();
+  purgeLegacySessionSecrets();
 }
 
 // ─── Backup Export ────────────────────────────────────────────────────────────

@@ -10,7 +10,7 @@
 import { useState, useCallback } from 'react';
 import {
   ArrowLeft, ChevronRight, Cloud, Fingerprint, HeartPulse, LayoutGrid, Moon, Sun, Timer, Save, Bell,
-  ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet, LockKeyhole,
+  ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet, LockKeyhole, DatabaseZap,
 } from 'lucide-react';
 import { lsGet, LS_BIO_CRED_ID } from '@/lib/storage';
 import { AUTOLOCK_OPTIONS_MIN, APP_VERSION, APP_NAME } from '@/lib/constants';
@@ -22,6 +22,7 @@ import { useInstallPrompt }   from '@/lib/hooks/useInstallPrompt';
 import { hasPinSetup }         from '@/lib/vaultService';
 import { PINSettingsPanel }    from '@/components/settings/PINSettingsPanel';
 import { ChangeMasterPasswordPanel } from '@/components/settings/ChangeMasterPasswordPanel';
+import { WipeDataPanel }    from '@/components/settings/WipeDataPanel';
 import { CategoryManager }     from '@/components/settings/CategoryManager';
 import { BackupModal }         from '@/components/settings/BackupModal';
 import { HealthCheckPanel }    from '@/components/settings/HealthCheckPanel';
@@ -34,7 +35,7 @@ import { PanelSheet }          from '@/components/ui/PanelSheet';
 
 interface SettingsViewProps { onClose?: () => void }
 type Tone = 'gold' | 'teal' | 'blue' | 'red' | 'violet';
-type Sheet = null | 'theme' | 'nav' | 'lock' | 'backupInt' | 'pin' | 'changePw' | 'health' | 'attribution' | 'csv';
+type Sheet = null | 'theme' | 'nav' | 'lock' | 'backupInt' | 'pin' | 'changePw' | 'wipe' | 'health' | 'attribution' | 'csv';
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -172,6 +173,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
             <Row icon={<Bell size={18} />} tone="gold" label="Pengingat backup" value={backupLbl} onClick={() => setSheet('backupInt')} />
             <Row icon={<Cloud size={18} />} tone="blue" label="Cadangan & sinkronisasi" onClick={() => setShowBackup(true)} />
             <Row icon={<FileSpreadsheet size={18} />} tone="teal" label="Impor dari CSV" onClick={() => setSheet('csv')} />
+            <Row icon={<DatabaseZap size={18} />} danger label="Hapus semua data" onClick={() => setSheet('wipe')} />
           </Group>
 
           <Group title="Tentang">
@@ -196,6 +198,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
 
       {sheet === 'pin' && <PanelSheet title="PIN" icon={<KeyRound size={18} />} onClose={closeSheet}><PINSettingsPanel /></PanelSheet>}
       {sheet === 'changePw' && <PanelSheet title="Ubah master password" icon={<LockKeyhole size={18} />} onClose={closeSheet}><ChangeMasterPasswordPanel onDone={closeSheet} /></PanelSheet>}
+      {sheet === 'wipe' && <PanelSheet title="Hapus semua data" icon={<DatabaseZap size={18} />} onClose={closeSheet}><WipeDataPanel /></PanelSheet>}
       {sheet === 'health' && <PanelSheet title="Kesehatan password" icon={<HeartPulse size={18} />} onClose={closeSheet}><HealthCheckPanel /></PanelSheet>}
       {sheet === 'csv' && <PanelSheet title="Impor dari CSV" icon={<FileSpreadsheet size={18} />} onClose={closeSheet}><CsvImportPanel /></PanelSheet>}
       {sheet === 'attribution' && <PanelSheet title="Atribusi & lisensi" icon={<Scale size={18} />} onClose={closeSheet}><AttributionPanel /></PanelSheet>}
