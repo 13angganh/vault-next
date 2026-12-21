@@ -13,6 +13,7 @@
  *   return <>{...}{reauthDialog}</>;
  */
 import { useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Fingerprint, ShieldCheck } from 'lucide-react';
 import { useAppStore } from '@/lib/store/appStore';
 import { checkReauthSecret, isRecentlyVerified, markVerified } from '@/lib/reauth';
@@ -73,7 +74,10 @@ export function ReauthDialog({ open, reason, onSuccess, onCancel }: ReauthDialog
 
   const cancel = () => { reset(); onCancel(); };
 
-  return (
+  // Dirender ke document.body (portal): hook ini dipakai di dalam kartu entri yang punya transform — tanpa portal,
+  // `position: fixed` modal terkunci di dalam kartu dan tergambar di belakangnya.
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <>
       <Modal open={open && !bio} onClose={cancel} title="Verifikasi ulang" size="sm">
         <div className="reauth">
@@ -120,7 +124,8 @@ export function ReauthDialog({ open, reason, onSuccess, onCancel }: ReauthDialog
           }}
         />
       )}
-    </>
+    </>,
+    document.body,
   );
 }
 
