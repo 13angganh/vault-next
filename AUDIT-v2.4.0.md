@@ -13,6 +13,30 @@ mulai dari #17. Tidak ada kode yang diubah.
 Berkas beku (Kontrak 1: `lib/crypto.ts`, `lib/storage.ts`, `lib/types.ts`, `vercel.json`, `next.config.js`, `public/sw.js`)
 tetap berlaku. Rekomendasi yang menyentuhnya ditandai **[beku]** dan butuh keputusan pemilik.
 
+## Status (v2.5.0, 2026-12-21)
+
+Semua temuan dikerjakan di v2.5.0 atas permintaan pemilik ("perbaiki semuanya"); rincian di `CHANGELOG.md`.
+
+| # | Status | Catatan |
+|---|---|---|
+| 17 | **Selesai** (bagian kode) | SW cache-first, tanpa `skipWaiting` otomatis, banner pembaruan + versi, ID build di Pengaturan. 2FA GitHub/Vercel, branch protection, dan batas siapa yang boleh deploy: **diatur pemilik**. Build offline murni/APK: belum (jangka panjang). |
+| 18 | **Selesai** | Verifikasi ulang (60 dtk) untuk seed, kata seed di form, ekspor backup/PDF lengkap/sinkron; batas percobaan modal Buka Entri; auto-lock maks 1 jam. |
+| 19 | **Selesai** | `storage.persist()`, peringatan iOS, status di Kesehatan password, pengingat backup bila belum pernah. |
+| 20 | **Selesai** | Frasa 12 kata; Pengaturan → Frasa pemulihan (cukup master password). |
+| 21 | **Selesai** (sebagian) | Kebijakan master password. Argon2id **ditunda** (dependensi WASM baru + migrasi format kripto). |
+| 22 | **Selesai** | `autoComplete="off"` + atribut abaikan password manager. |
+| 23 | **Selesai** | `translate="no"` + meta notranslate. |
+| 24 | **Selesai** | Kata seed tersamar + verifikasi ulang untuk seed tersimpan + cek BIP-39 (peringatan). Perlu diuji di keyboard Android nyata. |
+| 25 | **Selesai** | Kategori/jaringan hanya terenkripsi (+ migrasi); `hint` di berkas `.vault` opsional. `hint` di `vault_meta` tetap (ditampilkan di layar kunci). |
+| 26 | **Selesai** | Umur sesi PIN/sidik jari 12 jam + Kunci penuh. |
+| 27 | **Selesai** (catatan UI) | `residentKey` tetap `preferred` (perlu uji perangkat sebelum diubah). |
+| 28 | **Selesai** | |
+| 29 | **Selesai** | |
+| 30 | **Selesai** | |
+| 31 | **Selesai** | `'unsafe-inline'` tetap sisa risiko yang diterima (#9). |
+| 32 | **Selesai** | Kaburkan halaman saat ke latar; FLAG_SECURE hanya mungkin bila dibungkus APK. |
+| 33 | **Selesai** | `npm audit`: 0 kerentanan (produksi & pengembangan). |
+
 ## Yang sudah baik (pertahankan)
 
 - AES-256-GCM, salt & IV acak per penyimpanan, PBKDF2 600k SHA-256 + 100k SHA-512.

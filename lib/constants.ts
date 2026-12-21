@@ -59,10 +59,18 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * disimpan) di kunci lama `vault_bio_sess` (blob v2); tanpa dukungan PRF perilaku v2.3.5 (sesi di memori) tetap. PIN tidak berubah. Skema
  * VaultEntry, kripto (lib/crypto.ts), daftar kunci penyimpanan, dan format backup .vault TIDAK berubah.
  *
+ * 2.5.0 = MINOR (keamanan, seluruh temuan AUDIT-v2.4.0.md #17–#33): frasa pemulihan 12 kata + "Frasa pemulihan" di Pengaturan (frasa
+ * baru tanpa vault baru) + kuis verifikasi; verifikasi ulang untuk tampil/salin seed, ekspor, entri terkunci (dengan batas percobaan);
+ * auto-lock maks 1 jam; umur sesi PIN/sidik jari 12 jam + "Kunci penuh"; kebijakan master password; input seed tersamar + cek BIP-39;
+ * kategori/jaringan kustom hanya di vault terenkripsi (migrasi otomatis); penyimpanan permanen + peringatan iOS; pembaruan aplikasi
+ * atas persetujuan (sw.js cache-first, tanpa skipWaiting otomatis) + ID build; CSP/Permissions-Policy/COOP; tanpa terjemahan halaman;
+ * pelindung privasi saat ke latar. Format kripto (lib/crypto.ts), daftar kunci penyimpanan, dan format backup .vault TIDAK berubah;
+ * frasa 5 kata lama tetap memulihkan.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.5.0';
 
 /** v2.3.3: panjang minimum master password (vault baru dan, sejak v2.3.5, saat mengubah master password). */
 export const MIN_MASTER_PW_LENGTH = 12;

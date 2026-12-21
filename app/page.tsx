@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { LoadingScreen } from '@/components/common/LoadingScreen';
 import { LockScreen }    from '@/components/lock/LockScreen';
 import { AppShell }      from '@/components/shell/AppShell';
+import { UpdateBanner }  from '@/components/common/UpdateBanner';
 import { useAppStore }   from '@/lib/store/appStore';
 import { rememberForBiometric } from '@/lib/bioSession';
 import { scrubLegacySecrets, migrateLegacyPlaintextMetadata } from '@/lib/vaultService';
@@ -99,10 +100,13 @@ export default function Page() {
     return <LoadingScreen onComplete={() => setSplashDone(true)} />;
   }
 
-  if (isUnlocked) return <AppShell />;
+  // v2.5.0 (audit #17): banner pembaruan atas persetujuan, di layar kunci maupun di dalam aplikasi.
+  if (isUnlocked) return <><AppShell /><UpdateBanner /></>;
 
   // LockScreen dengan fade-in halus
   return (
+    <>
+    <UpdateBanner />
     <AnimatePresence mode="wait">
       <motion.div
         key="lockscreen"
@@ -114,5 +118,6 @@ export default function Page() {
         <LockScreen onUnlocked={handleUnlocked} />
       </motion.div>
     </AnimatePresence>
+    </>
   );
 }

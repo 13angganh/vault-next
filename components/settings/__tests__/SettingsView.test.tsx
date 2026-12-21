@@ -195,7 +195,8 @@ describe('SettingsView — hero ringkasan "Brankas terlindungi" (pengganti Info 
 
   it('versi aplikasi tampil di footer (hanya nama + versi); footer duplikat lama "100% Offline" tetap tidak ada', () => {
     renderSettings();
-    expect(screen.getByText(`${APP_NAME} v${APP_VERSION}`)).toBeInTheDocument();
+    // v2.5.0 (audit #17): footer juga memuat ID build
+    expect(screen.getByText(`${APP_NAME} v${APP_VERSION} · build ${process.env.NEXT_PUBLIC_BUILD_ID || 'lokal'}`)).toBeInTheDocument();
     expect(screen.queryByText(/100% Offline/)).not.toBeInTheDocument();
   });
 
@@ -391,7 +392,7 @@ describe('SettingsView — Tentang: Atribusi & lisensi (Tahap 5, D3)', () => {
     renderSettings();
     const data = kelompok('Data & cadangan');
     const tentang = kelompok('Tentang');
-    const footer = screen.getByText(`${APP_NAME} v${APP_VERSION}`);
+    const footer = screen.getByText(`${APP_NAME} v${APP_VERSION} · build ${process.env.NEXT_PUBLIC_BUILD_ID || 'lokal'}`);
     expect(data.compareDocumentPosition(tentang) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(tentang.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

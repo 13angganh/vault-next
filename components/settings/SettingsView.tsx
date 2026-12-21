@@ -193,7 +193,8 @@ export function SettingsView({ onClose }: SettingsViewProps) {
             <Row icon={<Scale size={18} />} tone="violet" label="Atribusi & lisensi" onClick={() => setSheet('attribution')} />
           </Group>
 
-          <p className="st-foot">{APP_NAME} v{APP_VERSION}</p>
+          {/* v2.5.0 (audit #17): ID build — pembaruan yang tidak diharapkan terlihat di sini */}
+          <p className="st-foot">{APP_NAME} v{APP_VERSION} · build {process.env.NEXT_PUBLIC_BUILD_ID || 'lokal'}</p>
         </div>
       </div>
 

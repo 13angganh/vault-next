@@ -62,8 +62,12 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
     'lib/types.ts':       '4322df6d6d4849fee2c12f2d31a93a71eb129a5655e0ebfbfe49dc29e260d61e',
     'lib/crypto.ts':      'bc32b349128399d2ee0746180d662a9406be08f2eb0dfce7e76038b534950cc1',
     'lib/storage.ts':     '8231d3d760b22780e3b3e8f2084a572da7fbfaefe26fbd68c3b6906903c38a18',
-    'vercel.json':        '92c28f06ff8c497bcc296364138ea79bed60537f3bf2060fd925cc8962959fd8',
-    'next.config.js':     'ce3ee11cc9ce832062ccb2b8b0eb765c5bc368e2b6de444658ac58cd61d34f84',
+    // v2.5.0 (audit v2.4.0 #17 #31, disetujui pemilik proyek: "perbaiki semuanya"): header keamanan baru (CSP tanpa Google Fonts,
+    // Permissions-Policy, COOP) + ID build + sw-register.js tanpa cache. Hash lama: vercel.json
+    // 92c28f06ff8c497bcc296364138ea79bed60537f3bf2060fd925cc8962959fd8, next.config.js
+    // ce3ee11cc9ce832062ccb2b8b0eb765c5bc368e2b6de444658ac58cd61d34f84.
+    'vercel.json':        '69f4ae9454a719fd0ac80240a988b3e938916477e5f96d9e6be86a00b5ed32a9',
+    'next.config.js':     '437efa575e1b9e3876ad51f5ba4cd95420a629b605c1c82a0a92164f6fbbe591',
     'eslint.config.mjs':  '83e7a5fd48aa6fe057ede8a8d776b274e3d66eba5fff1719d16683c22f86d030',
     'vitest.config.ts':   '61fa5a7ac6c65b127102a8d5c141e6770a9e2e2d0de58430a9ee42eefbe58087',
   };
@@ -81,9 +85,13 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
   // v2.3.5 (temuan #13, disetujui pemilik proyek): baseline dikunci ulang SEKALI karena dua dependensi transitif yang rentan
   // dinaikkan di dalam rentang semver yang sudah ada (package.json tidak berubah): source-map-js 1.2.1 → 1.3.0 dan
   // baseline-browser-mapping 2.10.25 → 2.11.44. Hash lama (v2.1.0): 55893dacc1888528be2d9acf4447e6f7a3b8297c9c3b13657c97cb5cc21b8857.
-  it('package-lock.json identik byte-per-byte dengan baseline v2.3.5 (Next.js 16.4.6; dua dependensi transitif dinaikkan, #13) selain dua field version akar', () => {
+  // v2.5.0 (audit v2.4.0 #33, disetujui pemilik proyek): baseline dikunci ulang — semver 7.8.6/6.3.2 (produksi, lewat sharp) dan alat
+  // pengembangan rentan (vitest/@vitest/ui 4.1.12, vite 8.4.5, tsx, esbuild, @babel/core, @typescript-eslint/*, dll.) dinaikkan DI DALAM
+  // rentang package.json yang sudah ada (package.json tidak berubah). Hash lama (v2.3.5):
+  // 10518f8da1f8a0a3b1836ff9ad32c0826210c1ca5f758f5afac9e9e4ded74f87.
+  it('package-lock.json identik byte-per-byte dengan baseline v2.5.0 (Next.js 16.4.6; npm audit bersih, #33) selain dua field version akar', () => {
     const netral = (s: string) => { let n = 0; return s.replace(/"version": "\d+\.\d+\.\d+"/g, (m) => (n++ < 2 ? '"version": "2.1.0"' : m)); };
-    expect(fileSha('package-lock.json', netral)).toBe('10518f8da1f8a0a3b1836ff9ad32c0826210c1ca5f758f5afac9e9e4ded74f87');
+    expect(fileSha('package-lock.json', netral)).toBe('9fd93311edca0c46ebe60c90132020638733df22af1b566f20d336391ad8dbae');
   });
 
   it('package-lock.json konsisten dengan package.json untuk Next.js dan eslint-config-next', () => {
@@ -95,9 +103,11 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
     expect(lock.packages[''].dependencies.next).toBe('16.4.6');
   });
 
-  it('public/sw.js identik dengan v1.11.0 selain baris CACHE_VER (diubah hanya lewat npm run sw-version)', () => {
+  it('public/sw.js identik dengan baseline v2.5.0 selain baris CACHE_VER (diubah hanya lewat npm run sw-version)', () => {
     const neutral = (s: string) => s.replace(/^const CACHE_VER .*$/m, 'CACHE_VER_LINE');
-    expect(fileSha('public/sw.js', neutral)).toBe('c98f076ba8b9bd11fc8b1d006272718c0377aa68f98b99c4d6937522ec46125e');
+    // v2.5.0 (audit v2.4.0 #17, disetujui pemilik proyek): navigasi cache-first, tanpa skipWaiting otomatis, pesan GET_VERSION.
+    // Hash lama: c98f076ba8b9bd11fc8b1d006272718c0377aa68f98b99c4d6937522ec46125e.
+    expect(fileSha('public/sw.js', neutral)).toBe('87ef1ae6279d5449eaa9421e7580bf22e87471923ca31a66d1104d6ca668e053');
   });
 
   it('package.json: skrip npm + dependencies + devDependencies identik dengan v1.11.0 KECUALI pembaruan Next.js v2.1.0 (tanpa dependensi baru)', () => {

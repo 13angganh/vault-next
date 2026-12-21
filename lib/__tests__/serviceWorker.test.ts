@@ -22,10 +22,11 @@ function loadSw(opts: { fetchImpl: (url: string) => Promise<any> }) {
       match: async (req: any) => m.get(typeof req === 'string' ? req : req.url),
     };
   };
+  const skipCalls: number[] = [];
   const self: any = {
     location: { origin: 'https://app.example.com' },
     addEventListener: (t: string, h: Handler) => { handlers[t] = h; },
-    skipWaiting: () => {},
+    skipWaiting: () => { skipCalls.push(Date.now()); },
     clients: { claim: () => {} },
   };
   const ctx: any = {
@@ -41,7 +42,7 @@ function loadSw(opts: { fetchImpl: (url: string) => Promise<any> }) {
   };
   vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(process.cwd(), 'public/sw.js'), 'utf-8'), ctx);
-  return { handlers, store };
+  return { handlers, store, skipCalls };
 }
 
 const res = (body: string) => ({ ok: true, text: async () => body, clone() { return this; } });
@@ -84,5 +85,54 @@ describe('public/sw.js — precache (temuan #12)', () => {
     expect(cached.some((k) => k.endsWith('/_next/static/chunks/a.js'))).toBe(true);
     expect(cached.some((k) => k.endsWith('/_next/static/css/b.css'))).toBe(true);
     expect(cached.some((k) => k === '/' || k.endsWith('example.com/'))).toBe(true);
+  });
+});
+
+describe('public/sw.js — pembaruan atas persetujuan (v2.5.0, audit v2.4.0 #17)', () => {
+  const waitUntilOf = () => { const ps: Promise<any>[] = []; return { ps, waitUntil: (p: Promise<any>) => { ps.push(p); } }; };
+
+  it('install TIDAK memanggil skipWaiting; hanya pesan SKIP_WAITING dari aplikasi yang memanggilnya', async () => {
+    const { handlers, skipCalls } = loadSw({ fetchImpl: async () => res('<html></html>') });
+    const ev = waitUntilOf();
+    handlers.install(ev);
+    await Promise.all(ev.ps);
+    expect(skipCalls).toHaveLength(0);
+    handlers.message({ data: { type: 'SKIP_WAITING' } });
+    expect(skipCalls).toHaveLength(1);
+  });
+
+  it('navigasi cache-first: halaman versi terpasang dipakai walau server punya versi lain; network hanya bila belum ada cache', async () => {
+    let served = 'LAMA';
+    const { handlers } = loadSw({ fetchImpl: async () => res(served) });
+    const ev = waitUntilOf();
+    handlers.install(ev);
+    await Promise.all(ev.ps);
+
+    served = 'BARU-DARI-SERVER';
+    let responded: Promise<any> | null = null;
+    handlers.fetch({ request: { url: 'https://app.example.com/', method: 'GET', mode: 'navigate' }, respondWith: (p: Promise<any>) => { responded = p; } });
+    expect(responded).not.toBeNull();
+    expect(await (await responded!).text()).toBe('LAMA');
+  });
+
+  it('navigasi tanpa cache (kunjungan pertama) → network', async () => {
+    const { handlers } = loadSw({ fetchImpl: async () => res('DARI-NETWORK') });
+    let responded: Promise<any> | null = null;
+    handlers.fetch({ request: { url: 'https://app.example.com/', method: 'GET', mode: 'navigate' }, respondWith: (p: Promise<any>) => { responded = p; } });
+    expect(await (await responded!).text()).toBe('DARI-NETWORK');
+  });
+
+  it('GET_VERSION menjawab versi SW lewat port pesan', () => {
+    const { handlers } = loadSw({ fetchImpl: async () => res('') });
+    const got: any[] = [];
+    handlers.message({ data: { type: 'GET_VERSION' }, ports: [{ postMessage: (m: any) => got.push(m) }] });
+    expect(got).toHaveLength(1);
+    expect(got[0].version).toMatch(/^v\d+\.\d+\.\d+$/);
+  });
+
+  it('sw-register.js tidak lagi mengirim SKIP_WAITING otomatis; memberi tahu aplikasi lewat event vault-sw-waiting', () => {
+    const src = fs.readFileSync(path.join(process.cwd(), 'public/sw-register.js'), 'utf-8');
+    expect(src).not.toMatch(/postMessage\(\{\s*type:\s*'SKIP_WAITING'/);
+    expect(src).toContain('vault-sw-waiting');
   });
 });
