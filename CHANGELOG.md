@@ -5,6 +5,52 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.5.1 — Kerapian tata letak Pengaturan & Kelola kategori (2026-12-21)
+
+**PATCH (tampilan).** Menindaklanjuti laporan pengguna setelah v2.5.0: panel **Frasa pemulihan** dan **Ubah master password** tidak
+rapi (terutama tombol konfirmasi di bawah) dan **Kelola kategori** bagian Custom "harus digeser dulu agar tombolnya terlihat". Seluruh
+masalah diukur dulu di browser sungguhan (layar 320/360/412/1280 px), baru diperbaiki; data, kripto, daftar kunci penyimpanan, dan format
+backup TIDAK berubah.
+
+### Akar masalah (terukur)
+- **Tombol konfirmasi setengah lebar & di ujung isi yang panjang.** Tombol tunggal berada di `.pin-settings__form-actions` (grid 2 kolom):
+  154px dari baris 318px. Di "Ubah master password" isi setinggi 1040px dalam sheet 509px, jadi tombolnya baru terlihat setelah menggulir.
+  Panel lain (PIN, Hapus data, CSV, Kelola kategori) menaruh aksi di tempat, lebar, dan urutan yang berbeda-beda.
+- **Kelola kategori melebihi layar.** Kolom grid daftar bertipe `auto` melebar mengikuti teks tanpa-bungkus (min-content) nama kategori
+  kustom: baris **502px di layar 360px**, sehingga tombol Edit/Hapus ada di luar layar. Selain itu "Tambah Kategori" `position: sticky`
+  melayang menimpa baris, dan nama kategori bawaan terpotong ("So…", "Ga…", "Cry…", "Cat…") karena lencana "Default" + 2 tombol.
+- **Gaya PIN bocor.** `.pin-settings .input.mono` (huruf 22px, renggang, rata tengah, tinggi 58px) ikut mengenai kolom frasa pemulihan.
+- **Checkbox melebar.** `input { width: 100% }` global ikut mengenai checkbox: kotak selebar baris dan teks labelnya terdorong ke kanan
+  (Ubah master password dan kotak "Sertakan petunjuk" di Backup).
+- **Peringatan konsol** `Unrecognized feature: 'bluetooth'` dari header `Permissions-Policy` v2.5.0 (kesalahan saya).
+
+### Perubahan
+- **Satu pola baris aksi untuk semua sheet Pengaturan** (`PanelSheet` + `PanelFooter`, `.ps-footer`): menempel di bawah sheet di luar area gulir
+  (selalu terlihat), `[sekunder | utama]` berkolom 1 : 1,4, satu tombol = selebar penuh, tinggi tombol 52px, aman untuk safe-area. Dipakai:
+  Ubah master password (kini ada Batal), Frasa pemulihan (semua langkah), Hapus semua data (kini ada Batal; "Hapus Semua"), PIN (semua mode),
+  Impor CSV, kuis frasa. Di luar sheet (mis. `SessionPinPrompt`) aksi dirender inline dengan kelas yang sama. `.pin-settings__form-actions`
+  dan `.cat-manager-form__actions` dihapus.
+- **Frasa pemulihan** dibangun ulang dengan pola `.pin-settings` yang sama dengan panel lain (dulu kelas layar-kunci `setup-panel`):
+  jarak, label, galat, dan pesan sukses seragam.
+- **Ubah master password**: kolom frasa `.input--phrase` (monospasi biasa, rata kiri), checkbox `.rp-ack`, jarak antar kolom satu sumber
+  (gap grid, bukan margin ditambah gap), label tombol "Ubah Password".
+- **Kelola kategori**: kolom grid `minmax(0,1fr)`; baris kustom dua lapis di layar ≤ 520px (nama di atas, empat tombol sama lebar di
+  bawah); lencana "Default" disembunyikan di ≤ 400px; "Tambah Kategori" dan aksi form/editor field pindah ke `.cat-manager__footer`
+  (menempel, pola yang sama).
+- **Dialog Verifikasi ulang** memakai pola aksi yang sama (varian `primary`, "Sidik jari" selebar penuh di atas).
+- **Akar checkbox**: `ui.css` membatalkan `width: 100%` untuk checkbox/radio. **Backup**: label tombol panjang boleh membungkus.
+- **Layar 320px**: padding footer/tombol dirapatkan sehingga semua label tombol tetap satu baris.
+- **Header**: `bluetooth=()` dibuang dari `Permissions-Policy` (`next.config.js`, `vercel.json`; hash Kontrak 1 diperbarui dengan alasan).
+
+### Tes
+- Baru: `panelLayout.test.ts` (kontrak CSS/struktur: footer seragam, tombol tunggal selebar penuh, gaya PIN tidak bocor, grid kategori,
+  checkbox), `panelActions.test.tsx` (aksi di footer lewat SettingsView, Batal menutup tanpa mengubah apa pun, tiap langkah frasa),
+  tambahan di `PanelSheet.test.tsx`. Label diperbarui: "Ubah Password", "Hapus Semua".
+- Verifikasi browser (Playwright, 4 ukuran layar): footer selalu terlihat, tak ada luapan horizontal, tak ada label tombol membungkus/terpotong
+  pada 320 px, baris kategori kustom 328px di layar 360px (dulu 502px).
+
+---
+
 ## v2.5.0 — Perbaikan seluruh temuan audit v2.4.0 (2026-12-21)
 
 **MINOR (keamanan).** Menutup temuan #17–#33 di `AUDIT-v2.4.0.md` (fokus seed phrase & data penting). Format kripto

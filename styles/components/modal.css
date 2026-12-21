@@ -467,4 +467,10 @@
 /* v2.5.0 (audit #18): dialog verifikasi ulang */
 .reauth { display: flex; flex-direction: column; gap: var(--space-3); }
 .reauth__reason { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; color: var(--text); margin: 0; }
-.reauth__actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
+/* v2.5.1: baris aksi sama dengan semua sheet Pengaturan (.ps-footer): [sekunder 1fr | utama 1.4fr], tombol 52px; "Sidik jari" selebar penuh di atasnya */
+.reauth__actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: var(--space-1); }
+.reauth__actions .btn { width: 100%; min-width: 0; min-height: 52px; padding: 0 14px; line-height: 1.2; }
+.reauth__actions .reauth__bio { grid-column: 1 / -1; }
+@media (max-width: 340px) {
+  .reauth__actions .btn { padding: 0 8px; font-size: 14px; }
+}

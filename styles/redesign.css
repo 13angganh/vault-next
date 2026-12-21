@@ -341,11 +341,10 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .pin-settings__status{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;background:var(--bg-glass);border:1px solid var(--border)}
 .pin-settings__status-icon{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:color-mix(in srgb,var(--teal) 14%,transparent);color:var(--teal)}
 .pin-settings__status-text{font-size:14.5px;font-weight:600;color:var(--text2)}
-.pin-settings__actions,.pin-settings__form-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pin-settings__actions>:only-child{grid-column:1/-1}
 .pin-settings__form-title{font-size:17px;font-weight:800}
 .pin-settings__warn{padding:12px 14px;border-radius:14px;font-size:14px;color:var(--red);background:color-mix(in srgb,var(--red) 9%,transparent)}
-.pin-settings .input.mono{font-family:var(--font-mono);font-size:22px;letter-spacing:.4em;text-align:center;height:58px}
+/* v2.5.1: gaya kode (renggang, tengah) HANYA untuk kolom PIN dan kolom kode konfirmasi — dulu `.pin-settings .input.mono` ikut mengenai kolom lain */
+.pin-settings__inputs .input.mono,.pin-settings .input--code{font-family:var(--font-mono);font-size:22px;letter-spacing:.4em;text-align:center;height:58px}
 
 /* Kesehatan password */
 .health-panel{display:grid;gap:14px}
@@ -387,7 +386,8 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .backup-stat{padding:16px 8px;border-radius:20px;text-align:center;background:linear-gradient(165deg,var(--card-bg-1),var(--card-bg-3));border:1px solid var(--border)}
 .backup-stat__val{display:block;font-size:28px;font-weight:800;color:var(--gold-text);line-height:1.1}
 .backup-stat__label{font-size:13px;color:var(--muted2)}
-.backup-action-btn{width:100%;min-height:54px;margin-top:10px;font-size:15.5px}
+.backup-action-btn{width:100%;min-height:54px;margin-top:10px;font-size:15.5px;white-space:normal;line-height:1.25;padding-top:10px;padding-bottom:10px}
+.rp-ack.backup-hint-opt{margin-bottom:0}
 .backup-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:5px;margin-bottom:12px;border-radius:18px;background:var(--bg-glass);border:1px solid var(--border)}
 .backup-mode-btn{height:46px;border-radius:14px;background:none;border:0;color:var(--muted2);font:600 14px var(--font-sans);cursor:pointer}
 .backup-mode-btn--active{background:var(--gold-soft);color:var(--gold-text);box-shadow:inset 0 0 0 1px var(--gold-border)}
@@ -408,7 +408,7 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .cat-manager-list-body,.cat-manager-form-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;width:100%;max-width:640px;margin:0 auto;padding:18px 16px calc(28px + env(safe-area-inset-bottom,0px))}
 .cat-manager__section-label{display:flex;align-items:center;gap:8px;padding:6px 6px 10px;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .cat-manager__section-count{padding:2px 9px;border-radius:99px;background:var(--bg-s3);color:var(--muted2);letter-spacing:0}
-.cat-manager__list{display:grid;gap:10px;margin-bottom:22px}
+.cat-manager__list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:22px}
 .cat-manager__item{display:flex;align-items:center;gap:14px;min-height:72px;padding:12px 12px 12px 14px;border-radius:22px;background:linear-gradient(165deg,var(--card-bg-1),var(--card-bg-3));border:1px solid var(--border);box-shadow:var(--shadow-card)}
 .cat-manager__item .cat-icon,.cat-manager__item-icon-wrap{width:48px!important;height:48px!important;border-radius:15px!important}
 .cat-manager__item-label{flex:1;min-width:0;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -417,7 +417,6 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .cat-manager__item-actions button{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--bg-glass);border:1px solid var(--border2);color:var(--text2);cursor:pointer}
 .cat-manager__item-actions button svg{width:19px;height:19px}
 .cat-manager__empty{padding:28px 16px;text-align:center;border-radius:22px;font-size:14.5px;color:var(--muted);border:1px dashed var(--border2)}
-.cat-manager__add-btn{position:sticky;bottom:0;width:100%;min-height:56px;font-size:16px}
 .cat-manager-form__icon-row{display:grid;place-items:center;margin-bottom:22px}
 .cat-manager-form__icon-btn{display:grid;place-items:center;gap:8px;width:100%;max-width:240px;padding:22px 16px;border-radius:26px;background:linear-gradient(165deg,var(--card-bg-1),var(--card-bg-3));border:1.5px solid var(--gold-border);color:var(--text);cursor:pointer}
 .cat-manager-form__icon-preview{width:64px;height:64px;border-radius:20px;display:grid;place-items:center}
@@ -430,7 +429,6 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .color-picker__swatch--active{border-color:var(--text);box-shadow:0 0 0 3px var(--bg)}
 .cat-manager-form__preview{display:flex;align-items:center;gap:12px;margin:8px 0 22px;font-size:14px;color:var(--muted2)}
 .cat-manager-form__preview-badge{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:99px;font-size:15px;font-weight:700;color:var(--text);background:var(--bg-glass);border:1px solid var(--border2)}
-.cat-manager-form__actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:8px}
 .field-editor-list{display:grid;gap:12px;margin-bottom:14px}
 .field-editor-item{display:flex;align-items:center;gap:10px;padding:12px;border-radius:20px;background:linear-gradient(165deg,var(--card-bg-1),var(--card-bg-3));border:1px solid var(--border)}
 .field-editor-item__handle{flex:none;color:var(--muted)}
@@ -494,7 +492,7 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .st-row{min-height:68px}
 .st-foot{display:block;text-align:center;font-size:13px}
 .ps-icon{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--gold-soft);color:var(--gold-text)}
-.ps-modal .modal__body{padding-top:16px}
+.ps-modal .modal__body{padding-top:16px;padding-bottom:20px}
 .ps-modal .pin-settings,.ps-modal .health-panel{margin:0}
 
 /* Kesehatan: hilangkan kotak ganda (container lama punya border + item punya border) */
@@ -675,3 +673,52 @@ textarea.input{height:auto;min-height:100px;padding:14px 16px;line-height:1.5}
 .attr-link{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--border2);font-size:13.5px;font-weight:600;color:var(--gold-text);text-decoration:none}
 .attr-link:active{background:var(--bg-glass)}
 .ps-modal .attr-panel{margin:0}
+
+
+/* ══ v2.5.1 — Aksi panel yang seragam + perbaikan ketidakrapian Pengaturan & Kelola kategori ══
+   Satu pola baris aksi untuk SEMUA sheet Pengaturan (.ps-footer) dan halaman Kelola kategori (.cat-manager__footer):
+   menempel di bawah (di luar area gulir), selalu terlihat, [sekunder 1fr | utama 1.4fr], satu tombol = selebar penuh,
+   tinggi tombol sama, aman untuk takik/gesture bar (safe-area). */
+.ps-footer,.cat-manager__footer{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;flex:none;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border)}
+.ps-footer:empty{display:none}
+.ps-footer>:only-child,.cat-manager__footer>:only-child{grid-column:1/-1}
+.ps-footer .btn,.cat-manager__footer .btn{width:100%;min-width:0;min-height:52px;padding:0 14px;line-height:1.2}
+.ps-footer{background:var(--card-bg-3)}
+.ps-footer--inline{margin-top:4px;padding:0;border-top:0;background:none}
+.cat-manager__footer{width:100%;max-width:640px;margin:0 auto;padding-left:16px;padding-right:16px;background:var(--header-glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+
+/* Isi sheet: jarak antar kolom ditentukan SATU sumber (gap grid), bukan margin-bottom .form-group ditambah gap (dulu ±32px) */
+.pin-settings>.form-group{margin-bottom:0}
+.pin-settings .form-hint,.pin-settings .form-error{margin-top:6px}
+.pin-settings>.form-hint{margin-top:0}
+/* kolom frasa: monospasi biasa, rata kiri, 4 baris — bukan gaya PIN */
+.pin-settings textarea.input--phrase{font-family:var(--font-mono);font-size:15px;line-height:1.6;letter-spacing:.01em;text-align:left;min-height:104px;resize:none}
+/* kotak centang: ukuran tetap + teks di sebelahnya (global `input{width:100%}` dulu melebarkan checkbox dan mendorong teks ke kanan) */
+.pin-settings .rp-ack{margin-bottom:0}
+.pin-settings .rp-ack span{min-width:0}
+
+/* Kelola kategori: kolom grid tidak boleh melebar mengikuti teks tanpa-bungkus (min-content). Dulu satu nama kategori
+   kustom panjang melebarkan SELURUH daftar melewati layar (baris 502px di layar 360px) sehingga tombol Edit/Hapus ada
+   di luar layar dan harus digeser. */
+.cat-manager__list>*{min-width:0}
+/* Baris kustom punya 4 tombol 44px (±200px): di layar sempit nama tidak punya ruang → dua lapis (ikon+nama di atas,
+   empat tombol sama lebar di bawah). Baris bawaan (2 tombol) tetap satu baris. */
+@media (max-width:520px){
+  .cat-manager__item--custom{display:grid;grid-template-columns:48px minmax(0,1fr);column-gap:14px;row-gap:12px;padding:12px}
+  .cat-manager__item--custom .cat-manager__item-actions{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .cat-manager__item--custom .cat-manager__item-actions button{width:100%}
+}
+.pin-settings .rp-words,.pin-settings .rp-tools{margin:0}
+.pin-settings__ok{display:flex;align-items:flex-start;gap:10px;margin:0;padding:12px 14px;border-radius:14px;font-size:14px;line-height:1.45;color:var(--teal);background:color-mix(in srgb,var(--teal) 10%,transparent)}
+.pin-settings__ok svg{flex:none;margin-top:1px}
+/* Baris bawaan di layar ≤ 400px: lencana "Default" disembunyikan (judul seksi sudah "BAWAAN") — dulu nama kategori terpotong
+   jadi "So…", "Ga…", "Cry…", "Cat…" karena lencana + 2 tombol memakan hampir seluruh baris. */
+@media (max-width:400px){
+  .cat-manager__item-badge{display:none}
+}
+/* Layar paling sempit (≤ 340px, mis. 320px): rapatkan padding footer & tombol agar label ("Buat frasa baru", "Simpan frasa baru",
+   "Ubah Password", "Lihat lagi") tetap satu baris di kolom 1 : 1,4. */
+@media (max-width:340px){
+  .ps-footer{padding-left:14px;padding-right:14px}
+  .ps-footer .btn,.cat-manager__footer .btn{padding:0 8px;font-size:14px}
+}

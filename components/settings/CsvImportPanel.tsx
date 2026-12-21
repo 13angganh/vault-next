@@ -15,6 +15,7 @@ import { saveVault } from '@/lib/vaultService';
 import { DEFAULT_CATEGORIES } from '@/lib/types';
 import { planCsvImport, CSV_MAX_BYTES } from '@/lib/csvImport';
 import { Button, ErrorState } from '@/components/ui/primitives';
+import { PanelFooter } from '@/components/ui/PanelSheet';
 import { OptionSheet } from '@/components/ui/OptionSheet';
 
 function readText(file: File): Promise<string> {
@@ -113,9 +114,12 @@ export function CsvImportPanel() {
             <ChevronRight size={18} className="st-row__chev" />
           </button>
 
-          <Button variant="primary" className="backup-action-btn" onClick={doImport} disabled={busy || plan.entries.length === 0}>
-            {busy ? <><Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> Mengimpor…</> : `Impor ${plan.entries.length} entri`}
-          </Button>
+          {/* v2.5.1: aksi utama menempel di bawah sheet, sama seperti panel Pengaturan lain */}
+          <PanelFooter>
+            <Button variant="primary" onClick={doImport} disabled={busy || plan.entries.length === 0}>
+              {busy ? <><Loader2 size={14} style={{ animation: 'spin 1s linear infinite' }} /> Mengimpor…</> : `Impor ${plan.entries.length} entri`}
+            </Button>
+          </PanelFooter>
         </>
       )}
 

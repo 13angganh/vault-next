@@ -47,6 +47,14 @@ input, select, textarea {
   outline: none;
   transition: border-color var(--transition-fast);
 }
+/* v2.5.1: kotak centang & radio BUKAN kolom teks. `width: 100%` di atas dulu melebarkan kotak sampai selebar baris dan mendorong
+   teks labelnya ke kanan (terlihat di Ubah master password, Backup). Pengaman di akar; gaya lengkap ada di `.rp-ack`. */
+input[type="checkbox"], input[type="radio"] {
+  width: auto;
+  padding: 0;
+  flex: none;
+  accent-color: var(--gold);
+}
 input:focus, select:focus, textarea:focus {
   border-color: var(--gold);
   box-shadow: 0 0 0 3px var(--gold-dim);

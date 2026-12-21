@@ -66,8 +66,12 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
     // Permissions-Policy, COOP) + ID build + sw-register.js tanpa cache. Hash lama: vercel.json
     // 92c28f06ff8c497bcc296364138ea79bed60537f3bf2060fd925cc8962959fd8, next.config.js
     // ce3ee11cc9ce832062ccb2b8b0eb765c5bc368e2b6de444658ac58cd61d34f84.
-    'vercel.json':        '69f4ae9454a719fd0ac80240a988b3e938916477e5f96d9e6be86a00b5ed32a9',
-    'next.config.js':     '437efa575e1b9e3876ad51f5ba4cd95420a629b605c1c82a0a92164f6fbbe591',
+    // v2.5.1: direktif `bluetooth=()` dibuang dari Permissions-Policy — bukan fitur yang dikenali browser (peringatan konsol
+    // "Unrecognized feature: 'bluetooth'" di setiap pemuatan). Hash v2.5.0: vercel.json
+    // 69f4ae9454a719fd0ac80240a988b3e938916477e5f96d9e6be86a00b5ed32a9, next.config.js
+    // 437efa575e1b9e3876ad51f5ba4cd95420a629b605c1c82a0a92164f6fbbe591.
+    'vercel.json':        'a41433803e3a01022f5b6a3c64abc20006c85318f7659108586fb43431af5dcf',
+    'next.config.js':     '561bcc8efa2798790d7c6e8187c30283b3bf07bc95072da8de410860c3126965',
     'eslint.config.mjs':  '83e7a5fd48aa6fe057ede8a8d776b274e3d66eba5fff1719d16683c22f86d030',
     'vitest.config.ts':   '61fa5a7ac6c65b127102a8d5c141e6770a9e2e2d0de58430a9ee42eefbe58087',
   };
