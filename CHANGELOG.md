@@ -5,6 +5,33 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.5.2 — Next.js 16.4.6 → 16.5.3 (2026-12-22)
+
+**PATCH (pemeliharaan).** Permintaan pemilik: "update next.js ke versi terbaru latest stable". Versi stabil terbaru npm saat ini 16.5.3
+(`latest`; `rc`/`preview`/`canary` tidak dipakai). Tanpa perubahan kode aplikasi, data, kripto, daftar kunci penyimpanan, atau format backup.
+
+### Yang berubah
+- `package.json`: hanya `next` `16.4.6` → `16.5.3` dan `eslint-config-next` `^16.4.6` → `^16.5.3`. React 19.2.4, TypeScript 5.9.3, ESLint 9.39
+  memenuhi peer dependency Next 16.5.3 (`react ^19`, `typescript <6.1`, `eslint >=9`, Node ≥ 20.9) sehingga TIDAK ikut dinaikkan.
+- `package-lock.json`: keluarga Next (`next`, `@next/*`, `@swc/helpers`, `eslint-config-next`), paket baru **`@next/safe-image-optimization*`**
+  (biner opsional per platform yang kini disertakan Next 16.5; aplikasi tidak memakai `next/image`), serta patch transitif yang ikut
+  terselesaikan: `sharp` 0.35.5 → 0.35.6 dan biner pendampingnya, `@emnapi/runtime`, `fastq`. `npm audit`: 0 kerentanan. Di lingkungan ini
+  npm 10 macet pada bug `edgesOut` (seperti v2.5.0), jadi pemasangan memakai npm 11.
+
+### Diperiksa (panduan bawaan `node_modules/next/dist/docs`)
+- Catatan 16.5 yang menyentuh proyek: `experimental.lockDistDir` dihapus (tidak dipakai; `next.config.js` hanya `optimizePackageImports`),
+  `turbopackGc` aktif bawaan, `next dev` menyinkronkan blok aturan agen di `AGENTS.md` setiap start (berkas itu sudah ter-commit).
+  Tanpa API yang berubah untuk kode kita; tanpa codemod yang perlu dijalankan.
+- Struktur dokumentasi bawaan berubah (`docs/01-app/…` → `docs/app/…`); teks `AGENTS.md` tetap benar (`node_modules/next/dist/docs/`).
+- `next build`: tanpa peringatan atau deprecation baru; kompilasi Turbopack lebih cepat (6,1 → 4,3 dtk).
+
+### Kontrak & tes
+- Kontrak 1 (diperbarui secara sadar, alasan tertulis di tes): hash baseline `package-lock.json`, versi `next`/`eslint-config-next` yang dikunci.
+  Hash `package.json` setelah versi Next dibatalkan tetap identik dengan v1.11.0 (tidak ada dependensi lain yang berubah).
+- Typecheck, lint, 1560 tes lulus; build produksi dan alur end-to-end diuji ulang di browser (lihat bawah).
+
+---
+
 ## v2.5.1 — Kerapian tata letak Pengaturan & Kelola kategori (2026-12-21)
 
 **PATCH (tampilan).** Menindaklanjuti laporan pengguna setelah v2.5.0: panel **Frasa pemulihan** dan **Ubah master password** tidak

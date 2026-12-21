@@ -3,7 +3,7 @@
 **PWA pengelola kata sandi offline** berbasis Next.js (App Router), TypeScript strict, Zustand, dan enkripsi AES-256-GCM.
 Nama lama: Vault Next (repo GitHub tetap `vault-next`).
 
-> **Versi saat ini:** v2.5.1 (kerapian tata letak Pengaturan & Kelola kategori; sebelumnya v2.5.0: perbaikan seluruh temuan audit v2.4.0 — frasa pemulihan 12 kata, verifikasi ulang untuk seed & ekspor, pembaruan atas persetujuan)  
+> **Versi saat ini:** v2.5.2 (Next.js 16.5.3; sebelumnya v2.5.1: kerapian tata letak Pengaturan & Kelola kategori, v2.5.0: perbaikan seluruh temuan audit v2.4.0)  
 > **Repo:** https://github.com/13angganh/vault-next  
 > **Deploy:** Vercel (auto-deploy dari GitHub push)  
 > **Riwayat perubahan:** [CHANGELOG.md](CHANGELOG.md)
