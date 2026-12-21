@@ -20,6 +20,7 @@ import {
   unlockVault, setupVault, verifyPinAndGetMaster,
   hasPinSetup, recoverMasterPw, hasVaultData, getVaultHint,
 } from '@/lib/vaultService';
+import { isIosBrowserTab, IOS_TAB_WARNING } from '@/lib/storagePersistence';
 import type { UnlockPayload } from '@/lib/vaultService';
 
 function hasBiometricCredential(): boolean {
@@ -73,6 +74,7 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
   const overwriteOk = useRef(false);
 
   const hint           = getVaultHint();
+  const iosTab         = isIosBrowserTab(); // v2.5.0 (audit #19)
   const pinLocked      = Date.now() < pinLockedUntil;
   const prefersReduced = useReducedMotion();
 
@@ -428,6 +430,9 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
             </>
           )}
         </div>
+
+        {/* v2.5.0 (audit #19): Safari iOS menghapus data situs yang tidak dibuka 7 hari bila tidak dipasang ke Layar Utama. */}
+        {iosTab && <p className="ls-hint ls-ios-warn" role="note">{IOS_TAB_WARNING}</p>}
 
         <div className="ls2-sp" aria-hidden="true" />
       </div>

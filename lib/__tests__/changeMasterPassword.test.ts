@@ -189,7 +189,9 @@ describe('changeMasterPassword — PIN, biometrik, dan salinan backup', () => {
     await siapkanVault();
     const meta = JSON.parse(localStorage.getItem(LS_META) as string) as VaultMeta;
     await exportBackup(OLD, [entry], [], meta, [], []);
-    expect(localStorage.getItem(LS_BKPDATA)).toBeTruthy();
+    // v2.5.0 (#30): exportBackup tidak lagi menulis salinan; sisa dari versi lama disimulasikan langsung.
+    expect(localStorage.getItem(LS_BKPDATA)).toBeNull();
+    localStorage.setItem(LS_BKPDATA, '{"format":"vault2","hint":"","data":"lama","count":1,"exportedAt":"2026-01-01T00:00:00.000Z"}');
     expect(localStorage.getItem(LS_BACKUP)).toBeTruthy();
 
     await changeMasterPassword({ oldPw: OLD, newPw: NEW, recoveryPhrase: PHRASE });

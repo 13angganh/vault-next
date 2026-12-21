@@ -20,12 +20,15 @@ export function BackupReminderModal({ onOpenBackup }: BackupReminderModalProps) 
   const [visible, setVisible]     = useState(false);
   const backupIntervalHrs         = useAppStore((s) => s.backupIntervalHrs);
   const isUnlocked                = useAppStore((s) => s.isUnlocked);
+  const hasEntries                = useAppStore((s) => s.vault.length > 0);
 
   useEffect(() => {
     if (!isUnlocked) return;
     const interval = lsGetNum(LS_BKPIVL, backupIntervalHrs);
-    if (interval === 0) return;
     const lastBackup  = lsGetNum(LS_BACKUP, 0);
+    // v2.5.0 (audit #19): pengingat "Nonaktif" hanya berlaku SETELAH pernah ada backup. Vault berisi entri yang belum
+    // pernah dibackup tetap diingatkan (paling sering sekali sehari) — localStorage bisa terhapus dan isinya ikut hilang.
+    if (interval === 0 && !(lastBackup === 0 && hasEntries)) return;
     const lastDismiss = lsGetNum(LS_BKPDISM, 0);
     const now         = Date.now();
     const intervalMs  = interval * 60 * 60 * 1000;
@@ -36,7 +39,7 @@ export function BackupReminderModal({ onOpenBackup }: BackupReminderModalProps) 
       const timer = setTimeout(() => setVisible(true), 3000);
       return () => clearTimeout(timer);
     }
-  }, [isUnlocked, backupIntervalHrs]);
+  }, [isUnlocked, backupIntervalHrs, hasEntries]);
 
   // v1.7.0: sebelumnya inline, closure baru tiap render → useFocusTrap
   // re-run efeknya tiap kali komponen ini re-render untuk alasan apapun.

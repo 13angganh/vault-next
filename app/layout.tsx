@@ -63,6 +63,9 @@ export const metadata: Metadata = {
     'apple-mobile-web-app-capable': 'yes',
     'apple-mobile-web-app-status-bar-style': 'black-translucent',
     'google-site-verification': 'lUWKvqnjdB0FNmPRDnJFjbXO-0-y5g9TNVhE_o5TXwQ',
+    // v2.5.0 (audit #23): fitur "Terjemahkan halaman" mengirim teks DOM (seed/password yang sedang tampil) ke layanan
+    // terjemahan. Dimatikan di seluruh halaman, bersama atribut translate="no" pada <html> di bawah.
+    google: 'notranslate',
   },
 };
 
@@ -84,7 +87,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id" className={`${inter.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
+    <html lang="id" translate="no" className={`${inter.variable} ${jetbrainsMono.variable}`} suppressHydrationWarning>
       <head>
         <meta name="theme-color" content="#05060b" />
         {/*

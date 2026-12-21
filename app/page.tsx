@@ -8,6 +8,7 @@ import { AppShell }      from '@/components/shell/AppShell';
 import { useAppStore }   from '@/lib/store/appStore';
 import { rememberForBiometric } from '@/lib/bioSession';
 import { scrubLegacySecrets } from '@/lib/vaultService';
+import { requestPersistentStorage } from '@/lib/storagePersistence';
 import { DUR, EASE }     from '@/lib/animation';
 import type { UnlockPayload } from '@/lib/vaultService';
 
@@ -65,6 +66,8 @@ export default function Page() {
     // v2.3.1: dulu master password ditulis ke sessionStorage di sini (polos, tidak dihapus saat lock). Kini hanya
     // memori, dan hanya bila sidik jari terdaftar (lib/bioSession.ts).
     rememberForBiometric(masterPw);
+    // v2.5.0 (audit #19): minta penyimpanan permanen agar browser tidak menghapus vault saat ruang sempit.
+    void requestPersistentStorage();
   };
 
   // Sebelum hydration: render div kosong transparan untuk cegah flash konten

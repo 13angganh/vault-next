@@ -201,7 +201,12 @@ describe('Kontrak 3 — backup yang dibuat v1.11.0 dapat diimpor v2 (dan sebalik
     expect(out.format).toBe('vault2');
     expect(typeof out.data).toBe('string');
     expect(out.count).toBe(v1env.count);
-    expect(out.hint).toBe(v1env.hint);
+    // v2.5.0 (audit #25): petunjuk di amplop (tidak terenkripsi) kini opsional — default string kosong (tipe & urutan kunci
+    // tetap); dengan includeHint sama persis dengan v1.
+    expect(out.hint).toBe('');
+    const withHint = await exportBackup(SNAP.masterPw, p.vault, p.recycleBin, p.meta, p.customCats, p.lockedIds,
+      p.lockedCatIds, p.defaultCatFieldOverrides, p.customNetworks, { includeHint: true });
+    expect(withHint.hint).toBe(v1env.hint);
     expect(Number.isNaN(Date.parse(out.exportedAt))).toBe(false);
 
     const innerV1 = JSON.parse(await decrypt(v1env.data, SNAP.masterPw));

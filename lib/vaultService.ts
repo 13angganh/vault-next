@@ -413,6 +413,11 @@ export function wipeAllVaultData(): void {
 
 // ─── Backup Export ────────────────────────────────────────────────────────────
 
+export interface ExportBackupOptions {
+  /** Sertakan petunjuk master password di amplop berkas (tidak terenkripsi). Default: tidak. */
+  includeHint?: boolean;
+}
+
 export async function exportBackup(
   masterPw: string,
   vault: VaultEntry[],
@@ -426,6 +431,8 @@ export async function exportBackup(
   defaultCatFieldOverrides: Record<string, CategoryFieldDef[]> = {},
   // v1.10.3: sama seperti saveVault — lihat catatan lengkap di sana.
   customNetworks: CryptoNetworkOption[] = [],
+  // v2.5.0 (audit #25): opsi amplop berkas backup.
+  opts: ExportBackupOptions = {},
 ): Promise<VaultBackup> {
   const inner: VaultBackupPayload = {
     vault, meta, customCats, lockedIds, recycleBin, lockedCatIds, defaultCatFieldOverrides,
@@ -435,14 +442,18 @@ export async function exportBackup(
 
   const backup: VaultBackup = {
     format:     'vault2',
-    hint:       meta.hint,
+    // v2.5.0 (audit #25): amplop berkas TIDAK terenkripsi dan berkas backup jauh lebih mudah berpindah tangan daripada
+    // penyimpanan browser → petunjuk hanya disertakan bila diminta. Kunci tetap ada (string kosong) agar bentuk amplop
+    // sama dengan v1 (Kontrak 3). Petunjuk tetap ada di dalam payload terenkripsi.
+    hint:       opts.includeHint ? meta.hint : '',
     data,
     count:      vault.length,
     exportedAt: new Date().toISOString(),
   };
 
   lsSet(LS_BACKUP, String(Date.now()));
-  lsSet(LS_BKPDATA, JSON.stringify(backup));
+  // v2.5.0 (audit #30): salinan backup TIDAK lagi ditulis ke `vault_bkp_data` — tidak pernah dibaca, berisi ciphertext usang
+  // (termasuk entri yang sudah dihapus) dan memakan kuota dua kali lipat. Sisa lama dibuang oleh scrubLegacySecrets().
 
   return backup;
 }
@@ -510,6 +521,9 @@ export function scrubLegacySecrets(): void {
     const rawPin = lsGet(LS_PIN);
     if (rawPin !== null && rawPin !== PIN_PREF_MARKER) lsSet(LS_PIN, PIN_PREF_MARKER);
   } catch { /* kuota — biarkan apa adanya */ }
+
+  // v2.5.0 (audit #30): salinan backup usang yang ditulis versi lama (tidak pernah dibaca).
+  lsRemove(LS_BKPDATA);
 
   try {
     const meta = lsGetJson<VaultMeta | null>(LS_META, null);

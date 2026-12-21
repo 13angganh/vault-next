@@ -1030,3 +1030,6 @@
      memang dimaksud transparan/tak terlihat sepenuhnya. */
   box-shadow: none;
 }
+
+/* v2.5.0 (audit #19): peringatan tab Safari iOS di layar kunci */
+.ls-ios-warn { margin-top: var(--space-3); text-align: left; }
