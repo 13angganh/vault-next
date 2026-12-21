@@ -75,13 +75,27 @@ export const AUTO_LOCK_DEFAULT_MIN = 5;
  * Jangan gunakan AUTO_LOCK_DEFAULT_MS untuk ini — unit berbeda.
  */
 export const AUTOLOCK_OPTIONS_MIN = [
-  { label: 'Nonaktif',  value: 0  },
+  // v2.5.0 (audit v2.4.0 #18): opsi "Nonaktif" dihapus — vault berisi seed phrase yang tidak pernah terkunci membuat
+  // siapa pun yang memegang perangkat bisa mengambil semuanya. Batas terlama 1 jam.
   { label: '1 menit',   value: 1  },
   { label: '5 menit',   value: 5  },
   { label: '10 menit',  value: 10 },
   { label: '30 menit',  value: 30 },
   { label: '1 jam',     value: 60 },
 ] as const;
+
+/** Batas terlama auto-lock (menit). */
+export const AUTOLOCK_MAX_MIN = 60;
+
+/**
+ * Nilai auto-lock yang sah. Nilai lama "Nonaktif" (0), negatif, atau di atas batas → 1 jam (paling dekat dengan maksud
+ * pengguna yang dulu mematikannya); nilai lain di antara opsi dibulatkan ke opsi terdekat di atasnya.
+ */
+export function normalizeAutoLockMinutes(m: number): number {
+  if (!Number.isFinite(m) || m <= 0 || m > AUTOLOCK_MAX_MIN) return AUTOLOCK_MAX_MIN;
+  const opt = AUTOLOCK_OPTIONS_MIN.find((o) => o.value >= m);
+  return opt ? opt.value : AUTOLOCK_MAX_MIN;
+}
 
 /** @deprecated Gunakan AUTOLOCK_OPTIONS_MIN. AUTO_LOCK_OPTIONS memakai ms (berbeda unit dari store). */
 export const AUTO_LOCK_DEFAULT_MS = 5 * 60 * 1000; // 5 menit dalam ms

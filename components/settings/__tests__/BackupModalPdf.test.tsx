@@ -10,13 +10,15 @@ import { BackupModal } from '../BackupModal';
 import { useAppStore } from '@/lib/store/appStore';
 import { exportVaultPdf } from '@/lib/exportPdf';
 import type { VaultMeta } from '@/lib/types';
+import { clearReauth } from '@/lib/reauth';
 
 vi.mock('@/lib/exportPdf', () => ({ exportVaultPdf: vi.fn().mockResolvedValue(undefined) }));
-vi.mock('@/lib/vaultService', () => ({ exportBackup: vi.fn(), importBackup: vi.fn(), saveVault: vi.fn() }));
+vi.mock('@/lib/vaultService', () => ({ exportBackup: vi.fn(), importBackup: vi.fn(), saveVault: vi.fn(), hasPinSetup: vi.fn(() => false), verifyPinAndGetMaster: vi.fn() }));
 
 const pdf = vi.mocked(exportVaultPdf);
 
 beforeEach(() => {
+  clearReauth();
   pdf.mockClear();
   useAppStore.setState({
     masterPw: 'pw-uji-123456', vault: [], recycleBin: [], customCats: [], defaultCatFieldOverrides: {},
@@ -39,8 +41,24 @@ describe('BackupModal — Export PDF (v2.3.3)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Export PDF lengkap/ }));
     await screen.findByText('Ekspor PDF tidak terenkripsi?');
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ekspor PDF lengkap' }));
+    // v2.5.0 (audit #18): verifikasi ulang dulu
+    expect(await screen.findByText('Ekspor PDF lengkap (tidak terenkripsi)')).toBeInTheDocument();
+    expect(pdf).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/Master password/), { target: { value: 'pw-uji-123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjutkan' }));
     await waitFor(() => expect(pdf).toHaveBeenCalledTimes(1));
     expect(pdf.mock.calls[0][0].excludeSecrets).toBe(false);
+  });
+
+  it('v2.5.0 (#18): verifikasi ulang dibatalkan → PDF lengkap tidak diekspor', async () => {
+    render(<BackupModal onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: /Export PDF lengkap/ }));
+    await screen.findByText('Ekspor PDF tidak terenkripsi?');
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ekspor PDF lengkap' }));
+    await screen.findByText('Ekspor PDF lengkap (tidak terenkripsi)');
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Verifikasi ulang' })).getByRole('button', { name: 'Batal' }));
+    await waitFor(() => expect(screen.queryByText('Ekspor PDF lengkap (tidak terenkripsi)')).toBeNull());
+    expect(pdf).not.toHaveBeenCalled();
   });
 
   it('"Export PDF (tanpa data rahasia)" langsung mengekspor dengan excludeSecrets: true', async () => {

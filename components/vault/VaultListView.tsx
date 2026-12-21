@@ -8,6 +8,8 @@ import { Search as SearchIcon, Trash2, Lock, X,
 import { verifyPinAndGetMaster, saveVault } from '@/lib/vaultService';
 import { Button, EmptyState, Skeleton, ConfirmDialog } from '@/components/ui/primitives';
 import { useAppStore }       from '@/lib/store/appStore';
+import { markVerified } from '@/lib/reauth';
+import { REAUTH_MAX_ATTEMPTS, REAUTH_LOCKOUT_MS } from '@/components/lock/ReauthDialog';
 import { DEFAULT_CATEGORIES } from '@/lib/types';
 import { EntryCardMemo as EntryCard } from '@/components/entries/EntryCard';
 import { DetailView }        from '@/components/entries/DetailView';
@@ -162,6 +164,12 @@ export const VaultListView = forwardRef<VaultListViewRef, VaultListViewProps>(
 
     const handleUnlockSubmit = useCallback(async () => {
       if (!unlockEntry || !unlockInput.trim()) return;
+      // v2.5.0 (audit #18): percobaan salah memakai penghitung & lockout yang sama dengan layar kunci — dulu tanpa batas,
+      // sehingga PIN 6 digit bisa ditebak terus-menerus dari vault yang terbuka.
+      if (Date.now() < useAppStore.getState().pinLockedUntil) {
+        setUnlockError('Terlalu banyak percobaan. Coba lagi dalam 5 menit.');
+        return;
+      }
       setUnlockLoading(true);
       setUnlockError('');
       try {
@@ -178,10 +186,19 @@ export const VaultListView = forwardRef<VaultListViewRef, VaultListViewProps>(
           }
         }
         if (!valid) {
-          setUnlockError('PIN atau master password salah');
+          store.incrementPinAttempts();
+          const n = useAppStore.getState().pinAttempts;
+          if (n >= REAUTH_MAX_ATTEMPTS) {
+            store.setPinLocked(Date.now() + REAUTH_LOCKOUT_MS);
+            setUnlockError('PIN atau master password salah. Terlalu banyak percobaan — coba lagi dalam 5 menit.');
+          } else {
+            setUnlockError('PIN atau master password salah');
+          }
           setUnlockLoading(false);
           return;
         }
+        store.resetPinAttempts();
+        markVerified();
         const newLockedIds = store.lockedIds.filter((id) => id !== unlockEntry.id);
         store.setLockedIds(newLockedIds);
         store.toggleExpanded(unlockEntry.id);

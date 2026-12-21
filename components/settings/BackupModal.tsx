@@ -17,6 +17,7 @@ import { getFieldsForCat }   from '@/components/entries/EntryForm';
 import { APP_VERSION }       from '@/lib/constants';
 import { Button, ErrorState, ConfirmDialog }  from '@/components/ui/primitives';
 import { useFocusTrap }       from '@/lib/hooks/useFocusTrap';
+import { useReauth }          from '@/components/lock/ReauthDialog';
 
 type Tab = 'export' | 'import' | 'sync';
 
@@ -27,6 +28,8 @@ interface BackupModalProps {
 export function BackupModal({ onClose }: BackupModalProps) {
   const store      = useAppStore();
   const [tab, setTab] = useState<Tab>('export');
+  // v2.5.0 (audit #18): unduh backup, teks sinkron, dan PDF lengkap wajib verifikasi ulang (berlaku 60 dtk).
+  const { requireReauth, reauthDialog } = useReauth();
 
   // ── Backup (Export) ───────────────────────────────────────────────────────────
   const [exporting,    setExporting]    = useState(false);
@@ -352,7 +355,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
                 Sertakan petunjuk password di berkas (tidak terenkripsi)
               </label>
               <Button variant="primary" className="backup-action-btn"
-                onClick={handleExport}
+                onClick={() => requireReauth('Unduh backup vault', () => { void handleExport(); })}
                 disabled={exporting || exportingPdf || !store.vaultMeta}
                 loading={exporting}
               >
@@ -480,7 +483,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
               {syncMode === 'send' && (
                 <>
                   {!syncText ? (
-                     <Button variant="primary" className="backup-action-btn" onClick={handleSyncGenerate} disabled={syncing}>
+                     <Button variant="primary" className="backup-action-btn" onClick={() => requireReauth('Buat teks sinkron', () => { void handleSyncGenerate(); })} disabled={syncing}>
                        {syncing
                          ? <><Loader2 size={14} style={{animation:'spin 1s linear infinite'}} /> Membuat…</>
                          : <><ShieldCheck size={14} /> Buat Teks Sinkron</>}
@@ -589,7 +592,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
     <ConfirmDialog
       open={confirmPdf}
       onCancel={() => setConfirmPdf(false)}
-      onConfirm={() => { setConfirmPdf(false); void handleExportPdf(false); }}
+      onConfirm={() => { setConfirmPdf(false); requireReauth('Ekspor PDF lengkap (tidak terenkripsi)', () => { void handleExportPdf(false); }); }}
       title="Ekspor PDF tidak terenkripsi?"
       message="PDF ini memuat SEMUA data dalam teks polos, termasuk password, nomor kartu, CVV, dan seed phrase. Berkas akan masuk ke folder Unduhan dan dapat ikut tersinkron ke cloud. Siapa pun yang memegang berkas ini bisa membaca semuanya. Hapus berkas (dan salinannya di cloud/Sampah) setelah dipakai. Untuk cadangan yang aman, pakai Unduh Backup (.vault)."
       confirmLabel="Ekspor PDF lengkap"
@@ -606,6 +609,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
       confirmLabel="Terapkan"
       variant="danger"
     />
+    {reauthDialog}
     </>
   );
 }

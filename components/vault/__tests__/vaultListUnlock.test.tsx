@@ -459,3 +459,35 @@ describe('VaultListView — sub-judul kategori (mode Per kategori)', () => {
     expect(screen.getByText('zzz-asing', { selector: '.vault-cat-group-label' })).toBeInTheDocument();
   });
 });
+
+/* ───────────── v2.5.0 (audit #18): batas percobaan di modal "Buka Entri" ───────────── */
+describe('VaultListView — modal "Buka Entri": percobaan dibatasi (v2.5.0)', () => {
+  beforeEach(() => { useAppStore.setState({ pinAttempts: 0, pinLocked: false, pinLockedUntil: 0 }); });
+
+  it('5 kali salah → terkunci 5 menit; percobaan berikutnya tidak diverifikasi sama sekali', async () => {
+    render(<VaultListView />);
+    openUnlock();
+    for (let i = 0; i < 5; i++) {
+      type(`salah-${i}`);
+      fireEvent.click(bukaBtn());
+      await waitFor(() => expect(verifyPin).toHaveBeenCalledTimes(i + 1));
+      await waitFor(() => expect(input()).toBeEnabled());
+    }
+    expect(await screen.findByText(/Terlalu banyak percobaan/)).toBeInTheDocument();
+    expect(useAppStore.getState().pinLockedUntil).toBeGreaterThan(Date.now());
+    type('pw-master');
+    fireEvent.click(bukaBtn());
+    expect(verifyPin).toHaveBeenCalledTimes(5);
+    expect(lockedIds()).toEqual(['e1', 'e3']);
+  });
+
+  it('berhasil → penghitung percobaan direset', async () => {
+    useAppStore.setState({ pinAttempts: 3 });
+    render(<VaultListView />);
+    openUnlock();
+    type('pw-master');
+    fireEvent.click(bukaBtn());
+    await waitFor(() => expect(lockedIds()).toEqual(['e3']));
+    expect(useAppStore.getState().pinAttempts).toBe(0);
+  });
+});

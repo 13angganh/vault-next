@@ -42,9 +42,10 @@ import { useAppStore } from '@/lib/store/appStore';
 import * as svc from '@/lib/vaultService';
 import { ALL_BRAND_ICONS } from '@/lib/brand-icons';
 import { cancelClipboardClear, CLIPBOARD_CLEAR_MS } from '@/lib/clipboard';
+import { markVerified, clearReauth } from '@/lib/reauth';
 import type { CustomCategory, VaultEntry, VaultMeta } from '@/lib/types';
 
-vi.mock('@/lib/vaultService', () => ({ saveVault: vi.fn() }));
+vi.mock('@/lib/vaultService', () => ({ saveVault: vi.fn(), hasPinSetup: vi.fn(() => false), verifyPinAndGetMaster: vi.fn() }));
 const saveVault = vi.mocked(svc.saveVault);
 
 const meta: VaultMeta = { hint: '', recoveryHash: '', recovery: '', encMasterBySeed: '' };
@@ -103,6 +104,7 @@ function stubClipboard(impl: () => Promise<void> = () => Promise.resolve()) {
 }
 
 beforeEach(() => {
+  clearReauth(); // v2.5.0: tiap test mulai tanpa verifikasi ulang
   saveVault.mockReset();
   saveVault.mockResolvedValue(undefined);
   stubClipboard();
@@ -238,6 +240,7 @@ describe('EntryCard — pembersihan clipboard otomatis (v2.3.0)', () => {
     vi.useFakeTimers();
     renderCard(mk({ cat: 'crypto', user: '', pass: '', note: '', seedPhrase: ['satu', 'dua', 'tiga'] }), { expandedIds: ['e1'], seedVisible: { e1: true } });
     await clicks('Salin seed phrase');
+    await clicks('Tetap salin'); // v2.5.0 (#29)
     await lewat(CLIPBOARD_CLEAR_MS);
     expect(writeText).toHaveBeenLastCalledWith('');
   });
@@ -835,7 +838,26 @@ describe('EntryCard — seed phrase', () => {
     expect(screen.getByText('•'.repeat(32))).toBeInTheDocument();
   });
 
+  it('v2.5.0 (#18): menampilkan seed TANPA verifikasi ulang membuka dialog; master password salah ditolak, benar → tampil', async () => {
+    renderCard(cryptoSeed(), { expandedIds: ['e1'], masterPw: 'pw-master-benar' });
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan seed' }));
+    expect(await screen.findByText('Tampilkan seed phrase')).toBeInTheDocument();
+    expect(useAppStore.getState().seedVisible).toEqual({});
+    const kolom = screen.getByLabelText(/Master password/);
+    fireEvent.change(kolom, { target: { value: 'salah' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjutkan' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Salah/);
+    expect(useAppStore.getState().seedVisible).toEqual({});
+    fireEvent.change(screen.getByLabelText(/Master password/), { target: { value: 'pw-master-benar' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjutkan' }));
+    await waitFor(() => expect(useAppStore.getState().seedVisible).toEqual({ e1: true }));
+    // menyembunyikan tidak perlu verifikasi
+    fireEvent.click(screen.getByRole('button', { name: 'Sembunyikan seed' }));
+    expect(useAppStore.getState().seedVisible).toEqual({ e1: false });
+  });
+
   it('ditampilkan: tiap kata bernomor mulai 1 berurutan; toggle memakai seedVisible[id]', () => {
+    markVerified(); // v2.5.0 (#18): verifikasi ulang baru saja dilakukan
     const { container } = renderCard(cryptoSeed(), { expandedIds: ['e1'] });
     fireEvent.click(screen.getByRole('button', { name: 'Tampilkan seed' }));
     expect(useAppStore.getState().seedVisible).toEqual({ e1: true });
@@ -849,6 +871,8 @@ describe('EntryCard — seed phrase', () => {
   it('salin seed (hanya saat tampil): clipboard menerima kata digabung spasi; onCopy label "Seed Phrase"', async () => {
     const { onCopy } = renderCard(cryptoSeed(), { expandedIds: ['e1'], seedVisible: { e1: true } });
     fireEvent.click(screen.getByRole('button', { name: 'Salin seed phrase' }));
+    expect(writeText).not.toHaveBeenCalled(); // v2.5.0 (#29): peringatan riwayat clipboard dulu
+    fireEvent.click(await screen.findByRole('button', { name: 'Tetap salin' }));
     expect(writeText).toHaveBeenCalledWith('alfa bravo charlie delta');
     await waitFor(() => expect(onCopy).toHaveBeenCalledWith('alfa bravo charlie delta', 'Seed Phrase'));
   });

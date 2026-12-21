@@ -251,7 +251,7 @@ describe('SettingsView — baris navigasi membuka sheet pilihan dan benar-benar 
     fireEvent.click(barisNav('Kunci otomatis'));
     const sheet = screen.getByRole('dialog', { name: 'Kunci otomatis' });
     expect(within(sheet).getAllByRole('option').map((o) => o.textContent)).toEqual(
-      ['Nonaktif', '1 menit', '5 menit', '10 menit', '30 menit', '1 jam'],
+      ['1 menit', '5 menit', '10 menit', '30 menit', '1 jam'], // v2.5.0 (audit #18): "Nonaktif" dihapus
     );
     expect(within(sheet).getByRole('option', { name: '5 menit' })).toHaveAttribute('aria-selected', 'true');
 

@@ -59,6 +59,8 @@ describe('DetailView — clipboard dibersihkan otomatis (#5)', () => {
     useAppStore.setState({ seedVisible: { e1: true } });
     tampil(mk({ cat: 'crypto', seedPhrase: ['satu', 'dua', 'tiga'] }));
     await klik('Salin seed phrase');
+    expect(writeText).not.toHaveBeenCalled(); // v2.5.0 (#29): peringatan riwayat clipboard dulu
+    await klik('Tetap salin');
     expect(writeText).toHaveBeenCalledWith('satu dua tiga');
     await lewat(CLIPBOARD_CLEAR_MS);
     expect(writeText).toHaveBeenLastCalledWith('');

@@ -463,3 +463,8 @@
   .confirm-footer { flex-direction: column-reverse; }
   .confirm-footer .btn { width: 100%; justify-content: center; }
 }
+
+/* v2.5.0 (audit #18): dialog verifikasi ulang */
+.reauth { display: flex; flex-direction: column; gap: var(--space-3); }
+.reauth__reason { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; color: var(--text); margin: 0; }
+.reauth__actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }

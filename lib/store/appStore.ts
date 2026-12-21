@@ -12,6 +12,8 @@ import {
   LS_PIN_ATTEMPTS, LS_PIN_LOCKED_UNTIL,
 } from '@/lib/storage';
 import { purgeLegacySessionSecrets } from '@/lib/bioSession';
+import { clearReauth } from '@/lib/reauth';
+import { normalizeAutoLockMinutes } from '@/lib/constants';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -139,7 +141,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   isUnlocked:      false,
   masterPw:        '',
-  autoLockMinutes: lsGetNum(LS_AUTOLOCK, 5),
+  // v2.5.0 (audit #18): nilai lama "Nonaktif" (0) atau di luar opsi dinormalkan (tanpa menulis ulang storage di sini).
+  autoLockMinutes: normalizeAutoLockMinutes(lsGetNum(LS_AUTOLOCK, 5)),
   lastActivityAt:  Date.now(),
 
   vault:           [],
@@ -194,6 +197,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   lock: () => {
     // v2.3.1: pastikan tidak ada sisa master password di storage (versi lama menulisnya dan tidak pernah menghapus)
     purgeLegacySessionSecrets();
+    clearReauth(); // v2.5.0 (audit #18): verifikasi ulang tidak berlaku melewati lock
     set({
       isUnlocked: false,
       masterPw: '',
@@ -395,8 +399,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   // ── Actions: Settings ──────────────────────────────────────────────────────
 
   setAutoLockMinutes: (m) => {
-    lsSetNum(LS_AUTOLOCK, m);
-    set({ autoLockMinutes: m });
+    const v = normalizeAutoLockMinutes(m);
+    lsSetNum(LS_AUTOLOCK, v);
+    set({ autoLockMinutes: v });
   },
   setBackupIntervalHrs: (h) => {
     lsSetNum(LS_BKPIVL, h);

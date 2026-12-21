@@ -11,7 +11,9 @@
 
 import { encrypt, decrypt, decryptLegacy } from '@/lib/crypto';
 import { clearPinLength } from '@/lib/pinLength';
-import { purgeLegacySessionSecrets, clearBioSessionMemory, rememberForBiometric } from '@/lib/bioSession';
+import {
+  purgeLegacySessionSecrets, clearBioSessionMemory, rememberForBiometric, QUICK_UNLOCK_MAX_AGE_MS,
+} from '@/lib/bioSession';
 import { removePrfBlob } from '@/lib/bioPrf';
 import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
 import {
@@ -177,7 +179,13 @@ export async function saveVault(
  * terkunci otomatis selama halaman yang sama masih terbuka.
  */
 const PIN_PREF_MARKER = JSON.stringify({ session: true });
-let pinSession: { encMaster: string } | null = null;
+let pinSession: { encMaster: string; createdAt: number } | null = null;
+
+/** v2.5.0 (audit #26): PIN sesi kedaluwarsa QUICK_UNLOCK_MAX_AGE_MS setelah dibuat (lihat lib/bioSession.ts). */
+function livePinSession(now = Date.now()): { encMaster: string; createdAt: number } | null {
+  if (pinSession && now - pinSession.createdAt >= QUICK_UNLOCK_MAX_AGE_MS) pinSession = null;
+  return pinSession;
+}
 
 /** Pesan galat saat PIN dipakai tetapi belum dibuat di sesi ini. LockScreen mencocokkan potongan "PIN belum aktif". */
 export const PIN_NOT_ACTIVE_MESSAGE =
@@ -190,7 +198,7 @@ export const PIN_NOT_ACTIVE_MESSAGE =
 export async function setupPin(pin: string, masterPw: string): Promise<void> {
   const encMaster = await encrypt(masterPw, pin);
   lsSet(LS_PIN, PIN_PREF_MARKER);   // bisa melempar (kuota) → sesi PIN belum terpasang
-  pinSession = { encMaster };
+  pinSession = { encMaster, createdAt: Date.now() };
 }
 
 /**
@@ -200,9 +208,10 @@ export async function setupPin(pin: string, masterPw: string): Promise<void> {
  * (PBKDF2 + tag GCM) — tidak ada hash PIN di mana pun.
  */
 export async function verifyPinAndGetMaster(pin: string): Promise<string> {
-  if (!pinSession) throw new Error(PIN_NOT_ACTIVE_MESSAGE);
+  const session = livePinSession();
+  if (!session) throw new Error(PIN_NOT_ACTIVE_MESSAGE);
   try {
-    return await decrypt(pinSession.encMaster, pin);
+    return await decrypt(session.encMaster, pin);
   } catch {
     throw new Error('PIN salah');
   }
@@ -220,7 +229,17 @@ export async function verifyPin(pin: string): Promise<boolean> {
 
 /** true bila PIN dapat dipakai SEKARANG (sudah dibuat di sesi/halaman ini). */
 export function hasPinSetup(): boolean {
-  return pinSession !== null;
+  return livePinSession() !== null;
+}
+
+/**
+ * v2.5.0 (audit #26): "Kunci penuh" — buang SEMUA sesi buka-cepat di memori (PIN sesi + sesi sidik jari) sehingga vault
+ * hanya bisa dibuka lagi dengan master password, frasa pemulihan, atau sidik jari permanen (PRF). Penanda preferensi PIN
+ * dipertahankan (pengguna ditawari membuat PIN lagi setelah login). Pemanggil menyusul dengan store.lock().
+ */
+export function endQuickUnlockSessions(): void {
+  pinSession = null;
+  clearBioSessionMemory();
 }
 
 /** true bila pengguna pernah mengaktifkan PIN (penanda tanpa rahasia di storage), walau belum dibuat di sesi ini. */

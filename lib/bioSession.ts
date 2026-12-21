@@ -27,21 +27,41 @@
 import { lsGet, lsRemove, LS_BIO_CRED_ID, LS_BIO_SESSION, SS_MASTER_PW } from '@/lib/storage';
 import { isPrfBlob } from '@/lib/bioPrf';
 
-let secret: string | null = null;
+/**
+ * v2.5.0 (audit v2.4.0 #26): umur maksimum sesi buka-cepat di memori (PIN sesi dan sesi sidik jari). Dulu sesi bertahan
+ * selama halaman terbuka — di laptop bisa berhari-hari — sehingga vault yang terkunci otomatis hanya dilindungi PIN
+ * 6 digit yang blob-nya ada di memori. Setelah batas ini pengguna masuk lagi dengan master password (atau sidik jari
+ * permanen/PRF, yang tidak memakai sesi memori). Dihitung sejak sesi DIBUAT, bukan sejak dipakai terakhir.
+ */
+export const QUICK_UNLOCK_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
-/** Simpan master password di memori untuk pembukaan lewat sidik jari. String kosong dianggap tidak ada. */
-export function setBioSession(masterPw: string): void {
-  secret = masterPw ? masterPw : null;
+let secret: string | null = null;
+let createdAt = 0;
+
+/**
+ * Simpan master password di memori untuk pembukaan lewat sidik jari. String kosong dianggap tidak ada.
+ * Menyetel ulang password yang SAMA tidak memperpanjang umur sesi (dipanggil setiap unlock, termasuk lewat PIN/sidik jari).
+ */
+export function setBioSession(masterPw: string, now = Date.now()): void {
+  if (!masterPw) { secret = null; createdAt = 0; return; }
+  if (secret !== masterPw || isExpired(now)) createdAt = now;
+  secret = masterPw;
 }
 
-/** Master password sesi ini, atau null bila belum ada (mis. setelah halaman dimuat ulang). */
-export function getBioSession(): string | null {
+function isExpired(now: number): boolean {
+  return secret !== null && now - createdAt >= QUICK_UNLOCK_MAX_AGE_MS;
+}
+
+/** Master password sesi ini, atau null bila belum ada (mis. setelah halaman dimuat ulang) atau sudah kedaluwarsa. */
+export function getBioSession(now = Date.now()): string | null {
+  if (isExpired(now)) { secret = null; createdAt = 0; }
   return secret;
 }
 
 /** Hapus sesi biometrik dari memori. */
 export function clearBioSessionMemory(): void {
   secret = null;
+  createdAt = 0;
 }
 
 /**

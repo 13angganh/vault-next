@@ -10,7 +10,7 @@
 import { useState, useCallback } from 'react';
 import {
   ArrowLeft, ChevronRight, Cloud, Fingerprint, HeartPulse, LayoutGrid, Moon, Sun, Timer, Save, Bell,
-  ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet, LockKeyhole, DatabaseZap, ScrollText,
+  ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet, LockKeyhole, DatabaseZap, ScrollText, Lock,
 } from 'lucide-react';
 import { lsGet, LS_BIO_CRED_ID } from '@/lib/storage';
 import { hasPrfBlob } from '@/lib/bioPrf';
@@ -20,7 +20,7 @@ import { DEFAULT_CATEGORIES }  from '@/lib/types';
 import { useTheme }            from '@/components/providers/ThemeProvider';
 import { useNavMode, type NavMode } from '@/lib/navMode';
 import { useInstallPrompt }   from '@/lib/hooks/useInstallPrompt';
-import { hasPinSetup }         from '@/lib/vaultService';
+import { hasPinSetup, endQuickUnlockSessions } from '@/lib/vaultService';
 import { PINSettingsPanel }    from '@/components/settings/PINSettingsPanel';
 import { ChangeMasterPasswordPanel } from '@/components/settings/ChangeMasterPasswordPanel';
 import { RecoveryPhrasePanel } from '@/components/settings/RecoveryPhrasePanel';
@@ -171,6 +171,9 @@ export function SettingsView({ onClose }: SettingsViewProps) {
             ) : (
               <Row icon={<Fingerprint size={18} />} tone="teal" label="Sidik jari" value="Belum didaftarkan" onClick={() => { if (masterPw) setShowBioModal(true); }} />
             ))}
+            {/* v2.5.0 (audit #26): kunci + buang sesi PIN/sidik jari di memori (mis. sebelum meninggalkan laptop) */}
+            <Row icon={<Lock size={18} />} tone="red" label="Kunci penuh sekarang" desc="Buang sesi PIN & sidik jari; masuk lagi dengan master password"
+              onClick={() => { endQuickUnlockSessions(); useAppStore.getState().lock(); }} />
             <Row icon={<HeartPulse size={18} />} tone="red" label="Kesehatan password" value={`${vault.length} entri`} onClick={() => setSheet('health')} />
           </Group>
 
