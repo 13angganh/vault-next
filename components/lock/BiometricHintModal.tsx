@@ -56,6 +56,14 @@ export function clearBioSession(): void {
 export const BIO_STALE_MESSAGE = 'Sidik jari perlu diaktifkan ulang. Masuk dengan master password.';
 /** Hasil registrasi: mode permanen (PRF) vs sesi (tanpa dukungan PRF). */
 export const BIO_REGISTERED_PERMANENT = 'Sidik jari aktif. Anda bisa masuk dengan sidik jari setelah aplikasi ditutup dan dibuka lagi.';
+/**
+ * v2.5.0 (audit v2.4.0 #27): passkey platform sering tersinkron ke Google Password Manager / iCloud Keychain, sehingga
+ * rahasia PRF juga tersedia di perangkat lain pada akun yang sama. residentKey tetap 'preferred' (mengubahnya berisiko
+ * mematikan dukungan PRF di sebagian perangkat dan belum bisa diuji di semua platform) — risikonya disampaikan ke pengguna.
+ */
+export const PRF_SYNC_NOTE =
+  'Bila passkey ini tersinkron ke akun Google/Apple, keamanan login sidik jari permanen ikut bergantung pada akun itu — ' +
+  'lindungi akun tersebut dengan verifikasi 2 langkah.';
 export const BIO_REGISTERED_SESSION = 'Sidik jari aktif selama aplikasi terbuka. Perangkat ini belum mendukung login sidik jari setelah aplikasi ditutup.';
 
 /* ── Helpers ── */
@@ -351,6 +359,7 @@ export function BiometricHintModal({
             {mode === 'register' && (
               <>
                 <p className="bio-modal__state-text">{permanent ? BIO_REGISTERED_PERMANENT : BIO_REGISTERED_SESSION}</p>
+                {permanent && <p className="bio-modal__state-text bio-modal__sync-note">{PRF_SYNC_NOTE}</p>}
                 <Button variant="gold" full onClick={onClose}>Selesai</Button>
               </>
             )}

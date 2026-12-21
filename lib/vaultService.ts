@@ -20,7 +20,7 @@ import { masterPasswordProblem } from '@/lib/masterPasswordPolicy';
 import {
   lsGet, lsSet, lsRemove, lsGetJson, lsSetJson,
   saveVaultData, loadVaultData, hasVaultData, clearAllVaultData,
-  LS_KEY, LS_META, LS_PIN, LS_BACKUP, LS_NETWORKS, LS_BKPDATA, LS_PIN_SKIPPED,
+  LS_KEY, LS_META, LS_PIN, LS_BACKUP, LS_CATS, LS_NETWORKS, LS_BKPDATA, LS_PIN_SKIPPED,
 } from '@/lib/storage';
 import type {
   VaultEntry, VaultMeta, CustomCategory, CategoryFieldDef, CryptoNetworkOption,
@@ -574,6 +574,48 @@ export async function importBackup(
     defaultCatFieldOverrides: data.defaultCatFieldOverrides ?? {},
     customNetworks: data.customNetworks ?? [],
   };
+}
+
+// ─── Metadata polos warisan (audit v2.4.0 #25, v2.5.0) ─────────────────────────
+
+/**
+ * Versi ≤ 2.4.0 menyimpan kategori kustom (`vault_cats`) dan jaringan crypto kustom (`vault_networks`) TANPA enkripsi
+ * di samping payload terenkripsi — membocorkan "orang ini punya wallet X" kepada siapa pun yang menyalin penyimpanan.
+ * Dipanggil sekali setelah vault terbuka: item yang hanya ada di salinan polos (mis. dibuat saat simpan otomatis mati)
+ * digabung ke payload, payload disimpan, BARU salinan polos dihapus. Bila penyimpanan gagal, salinan polos dibiarkan
+ * agar tidak ada yang hilang (dicoba lagi pada unlock berikutnya). Tidak pernah melempar.
+ *
+ * Mengembalikan payload yang sudah digabung (atau payload asli bila tidak ada yang perlu digabung).
+ */
+export async function migrateLegacyPlaintextMetadata(masterPw: string, payload: UnlockPayload): Promise<UnlockPayload> {
+  const rawCats = lsGet(LS_CATS);
+  const rawNets = lsGet(LS_NETWORKS);
+  if (rawCats === null && rawNets === null) return payload;
+
+  const legacyCats = lsGetJson<CustomCategory[]>(LS_CATS, []);
+  const legacyNets = lsGetJson<CryptoNetworkOption[]>(LS_NETWORKS, []);
+  const catIds = new Set(payload.customCats.map((c) => c.id));
+  const netIds = new Set(payload.customNetworks.map((n) => n.id));
+  const extraCats = Array.isArray(legacyCats) ? legacyCats.filter((c) => c && typeof c.id === 'string' && !catIds.has(c.id)) : [];
+  const extraNets = Array.isArray(legacyNets) ? legacyNets.filter((n) => n && typeof n.id === 'string' && !netIds.has(n.id)) : [];
+
+  let merged = payload;
+  if (extraCats.length || extraNets.length) {
+    merged = {
+      ...payload,
+      customCats: [...payload.customCats, ...extraCats],
+      customNetworks: [...payload.customNetworks, ...extraNets],
+    };
+    try {
+      await saveVault(masterPw, merged.vault, merged.recycleBin, merged.meta, merged.customCats, merged.lockedIds,
+        merged.lockedCatIds, merged.defaultCatFieldOverrides, merged.customNetworks);
+    } catch {
+      return merged; // salinan polos dipertahankan; coba lagi nanti
+    }
+  }
+  lsRemove(LS_CATS);
+  lsRemove(LS_NETWORKS);
+  return merged;
 }
 
 // ─── Pembersihan rahasia warisan (v2.3.1) ─────────────────────────────────────

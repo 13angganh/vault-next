@@ -21,7 +21,7 @@ import { lsGet, LS_BIO_CRED_ID } from '@/lib/storage';
 import {
   sealMasterPassword, shouldOfferPrfActivation, deferPrfPrompt, markPrfUnsupported, BioPrfUnavailableError,
 } from '@/lib/bioPrf';
-import { BIO_REGISTERED_PERMANENT } from '@/components/lock/BiometricHintModal';
+import { BIO_REGISTERED_PERMANENT, PRF_SYNC_NOTE } from '@/components/lock/BiometricHintModal';
 
 export const PRF_OLD_REGISTRATION_MESSAGE =
   'Perangkat ini belum mendukung sidik jari permanen untuk pendaftaran lama. Hapus sidik jari di Pengaturan lalu daftarkan ulang.';
@@ -81,6 +81,8 @@ export function PrfActivationPrompt() {
               <Shield size={16} className="bio-modal__notice-icon" />
               Masuk dengan sidik jari setelah aplikasi ditutup dan dibuka lagi. Master password disimpan terenkripsi dengan kunci dari chip keamanan perangkat.
             </div>
+            {/* v2.5.0 (audit #27) */}
+            <p className="form-hint">{PRF_SYNC_NOTE}</p>
             <Button variant="gold" full onClick={activate}><Fingerprint size={18} /> Aktifkan</Button>
             <Button variant="ghost" full onClick={later}>Nanti</Button>
           </div>

@@ -424,3 +424,7 @@ button, a, input, select, textarea, [role="button"], .btn, .ibtn, .icon-btn, .bt
 /* Tap highlight mobile */
 * { -webkit-tap-highlight-color: transparent; }
 
+
+/* v2.5.0 (audit v2.4.0 #32): halaman dikaburkan saat aplikasi ke latar belakang (thumbnail "aplikasi terbaru"). */
+html.privacy-shield body { filter: blur(24px); }
+html.privacy-shield body * { transition: none !important; animation: none !important; }

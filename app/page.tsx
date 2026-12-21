@@ -7,7 +7,7 @@ import { LockScreen }    from '@/components/lock/LockScreen';
 import { AppShell }      from '@/components/shell/AppShell';
 import { useAppStore }   from '@/lib/store/appStore';
 import { rememberForBiometric } from '@/lib/bioSession';
-import { scrubLegacySecrets } from '@/lib/vaultService';
+import { scrubLegacySecrets, migrateLegacyPlaintextMetadata } from '@/lib/vaultService';
 import { requestPersistentStorage } from '@/lib/storagePersistence';
 import { DUR, EASE }     from '@/lib/animation';
 import type { UnlockPayload } from '@/lib/vaultService';
@@ -46,6 +46,15 @@ export default function Page() {
 
   const handleUnlocked = (payload: UnlockPayload, masterPw: string) => {
     const store = useAppStore.getState();
+    // v2.5.0 (audit #25): pindahkan kategori/jaringan kustom polos dari versi lama ke dalam vault terenkripsi, lalu hapus
+    // salinan polosnya. Berjalan di latar; item tambahan (bila ada) masuk ke store begitu tersimpan.
+    void migrateLegacyPlaintextMetadata(masterPw, payload).then((merged) => {
+      if (merged === payload) return;
+      const st = useAppStore.getState();
+      if (!st.isUnlocked) return;
+      st.setCustomCats(merged.customCats);
+      st.setCustomNetworks(merged.customNetworks);
+    }).catch(() => {});
     store.unlock(masterPw);
     store.setVault(payload.vault);
     store.setRecycleBin(payload.recycleBin);

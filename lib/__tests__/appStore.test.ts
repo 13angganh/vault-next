@@ -10,7 +10,7 @@
  * lewat siklus reload (disimulasikan via re-import modul store).
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { LS_PIN_ATTEMPTS, LS_PIN_LOCKED_UNTIL } from '../storage';
 
 beforeEach(() => {
@@ -106,57 +106,32 @@ describe('appStore — persistence lockout PIN', () => {
   });
 });
 
-describe('appStore — addCustomCat/setCustomCats/removeCustomCat saat localStorage gagal', () => {
-  // v1.7.0: sebelumnya ketiga action ini bisa melempar exception yang tidak
-  // pernah diverifikasi ada test-nya sama sekali. Test ini memverifikasi:
-  // (1) exception tetap dilempar ke pemanggil (bukan ditelan diam-diam —
-  // pemanggil seperti CategoryManager.tsx butuh ini untuk rollback+toast),
-  // dan (2) state Zustand TIDAK berubah saat localStorage gagal, karena
-  // urutan kode (lsSetJson dulu, baru set()) sudah sejak awal memastikan
-  // itu — bukan sesuatu yang baru ditambahkan, tapi layak dijamin permanen.
-  it('addCustomCat melempar dan tidak mengubah state saat localStorage penuh', async () => {
+describe('appStore — kategori & jaringan kustom hanya di memori (v2.5.0, audit v2.4.0 #25)', () => {
+  // Riwayat: v1.7.0 menguji bahwa action ini melempar bila localStorage penuh (dulu menulis `vault_cats` polos).
+  // v2.5.0: metadata itu tidak lagi ditulis polos sama sekali — persistensi hanya lewat payload terenkripsi (saveVault).
+  it('add/set/remove kategori & jaringan tidak menulis vault_cats/vault_networks', async () => {
     const { useAppStore } = await import('../store/appStore');
-    useAppStore.setState({ customCats: [] });
-
-    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('QuotaExceededError', 'QuotaExceededError');
-    });
-
-    const newCat = { id: 'cat_1', label: 'Test', emoji: 'folder', iconKey: 'folder' };
-    expect(() => useAppStore.getState().addCustomCat(newCat)).toThrow();
-    expect(useAppStore.getState().customCats).toEqual([]); // tidak berubah
-
-    setItemSpy.mockRestore();
+    localStorage.clear();
+    useAppStore.setState({ customCats: [], customNetworks: [] });
+    const st = useAppStore.getState();
+    st.addCustomCat({ id: 'cat_1', label: 'Test', emoji: 'folder', iconKey: 'folder' });
+    st.setCustomCats([{ id: 'cat_2', label: 'Dua', emoji: 'folder', iconKey: 'folder' }]);
+    st.removeCustomCat('cat_2');
+    st.addCustomNetwork({ id: 'n1', label: 'Solana' });
+    st.setCustomNetworks([{ id: 'n2', label: 'Base' }]);
+    expect(useAppStore.getState().customNetworks).toEqual([{ id: 'n2', label: 'Base' }]);
+    st.removeCustomNetwork('n2');
+    expect(localStorage.getItem('vault_cats')).toBeNull();
+    expect(localStorage.getItem('vault_networks')).toBeNull();
+    expect(useAppStore.getState().customCats).toEqual([]);
   });
 
-  it('removeCustomCat melempar dan tidak mengubah state saat localStorage penuh', async () => {
+  it('lock() mengosongkan kategori & jaringan kustom dari memori', async () => {
     const { useAppStore } = await import('../store/appStore');
-    const existing = [{ id: 'cat_1', label: 'Test', emoji: 'folder', iconKey: 'folder' }];
-    useAppStore.setState({ customCats: existing });
-
-    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('QuotaExceededError', 'QuotaExceededError');
-    });
-
-    expect(() => useAppStore.getState().removeCustomCat('cat_1')).toThrow();
-    expect(useAppStore.getState().customCats).toEqual(existing); // tidak berubah
-
-    setItemSpy.mockRestore();
-  });
-
-  it('setCustomCats melempar dan tidak mengubah state saat localStorage penuh', async () => {
-    const { useAppStore } = await import('../store/appStore');
-    const existing = [{ id: 'cat_1', label: 'Lama', emoji: 'folder', iconKey: 'folder' }];
-    useAppStore.setState({ customCats: existing });
-
-    const setItemSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('QuotaExceededError', 'QuotaExceededError');
-    });
-
-    const attemptedNew = [{ id: 'cat_2', label: 'Baru', emoji: 'folder', iconKey: 'folder' }];
-    expect(() => useAppStore.getState().setCustomCats(attemptedNew)).toThrow();
-    expect(useAppStore.getState().customCats).toEqual(existing); // tidak berubah ke attemptedNew
-
-    setItemSpy.mockRestore();
+    useAppStore.setState({ customCats: [{ id: 'c', label: 'C', emoji: 'folder', iconKey: 'folder' }], customNetworks: [{ id: 'n', label: 'N' }] });
+    useAppStore.getState().lock();
+    expect(useAppStore.getState().customCats).toEqual([]);
+    expect(useAppStore.getState().customNetworks).toEqual([]);
   });
 });
+
