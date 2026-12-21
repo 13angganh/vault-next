@@ -14,6 +14,7 @@ import { AlertTriangle, Trash2 } from 'lucide-react';
 import { wipeAllVaultData } from '@/lib/vaultService';
 import { useAppStore } from '@/lib/store/appStore';
 import { Button } from '@/components/ui/primitives';
+import { PanelFooter } from '@/components/ui/PanelSheet';
 
 /** Kata yang harus diketik sebelum data dihapus. */
 export const WIPE_CONFIRM_WORD = 'HAPUS';
@@ -21,9 +22,11 @@ export const WIPE_CONFIRM_WORD = 'HAPUS';
 interface Props {
   /** Dipanggil setelah data terhapus. Bawaan: muat ulang halaman. */
   onWiped?: () => void;
+  /** Dipanggil saat pengguna menekan Batal (menutup sheet). */
+  onCancel?: () => void;
 }
 
-export function WipeDataPanel({ onWiped }: Props = {}) {
+export function WipeDataPanel({ onWiped, onCancel }: Props = {}) {
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
   const ok = typed.trim().toUpperCase() === WIPE_CONFIRM_WORD;
@@ -52,15 +55,17 @@ export function WipeDataPanel({ onWiped }: Props = {}) {
       </p>
       <div className="form-group">
         <label className="form-label" htmlFor="wipe-confirm">Ketik <strong>{WIPE_CONFIRM_WORD}</strong> untuk melanjutkan</label>
-        <input id="wipe-confirm" className="input mono" type="text" value={typed} autoComplete="off"
+        <input id="wipe-confirm" className="input mono input--code" type="text" value={typed} autoComplete="off"
           autoCapitalize="characters" spellCheck={false}
           onChange={(e) => { setTyped(e.target.value); setError(''); }}
           onKeyDown={(e) => { if (e.key === 'Enter') wipe(); }} />
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="pin-settings__form-actions">
-        <Button variant="danger" onClick={wipe} disabled={!ok} leftIcon={<Trash2 size={17} />}>Hapus semua data</Button>
-      </div>
+      {/* v2.5.1: aksi menempel di bawah sheet; Batal menutup tanpa menghapus apa pun */}
+      <PanelFooter>
+        <Button variant="ghost" onClick={() => onCancel?.()}>Batal</Button>
+        <Button variant="danger" onClick={wipe} disabled={!ok} leftIcon={<Trash2 size={17} />}>Hapus Semua</Button>
+      </PanelFooter>
     </div>
   );
 }

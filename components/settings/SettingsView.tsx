@@ -208,9 +208,9 @@ export function SettingsView({ onClose }: SettingsViewProps) {
         options={BACKUP_OPTIONS.map((o) => ({ id: String(o.value), label: o.label }))} />
 
       {sheet === 'pin' && <PanelSheet title="PIN" icon={<KeyRound size={18} />} onClose={closeSheet}><PINSettingsPanel /></PanelSheet>}
-      {sheet === 'changePw' && <PanelSheet title="Ubah master password" icon={<LockKeyhole size={18} />} onClose={closeSheet}><ChangeMasterPasswordPanel onDone={closeSheet} /></PanelSheet>}
-      {sheet === 'recovery' && <PanelSheet title="Frasa pemulihan" icon={<ScrollText size={18} />} onClose={closeSheet}><RecoveryPhrasePanel onDone={closeSheet} /></PanelSheet>}
-      {sheet === 'wipe' && <PanelSheet title="Hapus semua data" icon={<DatabaseZap size={18} />} onClose={closeSheet}><WipeDataPanel /></PanelSheet>}
+      {sheet === 'changePw' && <PanelSheet title="Ubah master password" icon={<LockKeyhole size={18} />} onClose={closeSheet}><ChangeMasterPasswordPanel onDone={closeSheet} onCancel={closeSheet} /></PanelSheet>}
+      {sheet === 'recovery' && <PanelSheet title="Frasa pemulihan" icon={<ScrollText size={18} />} onClose={closeSheet}><RecoveryPhrasePanel onDone={closeSheet} onCancel={closeSheet} /></PanelSheet>}
+      {sheet === 'wipe' && <PanelSheet title="Hapus semua data" icon={<DatabaseZap size={18} />} onClose={closeSheet}><WipeDataPanel onCancel={closeSheet} /></PanelSheet>}
       {sheet === 'health' && <PanelSheet title="Kesehatan password" icon={<HeartPulse size={18} />} onClose={closeSheet}><HealthCheckPanel /></PanelSheet>}
       {sheet === 'csv' && <PanelSheet title="Impor dari CSV" icon={<FileSpreadsheet size={18} />} onClose={closeSheet}><CsvImportPanel /></PanelSheet>}
       {sheet === 'attribution' && <PanelSheet title="Atribusi & lisensi" icon={<Scale size={18} />} onClose={closeSheet}><AttributionPanel /></PanelSheet>}

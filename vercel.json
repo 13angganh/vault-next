@@ -43,7 +43,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=()"
+          "value": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=()"
         },
         {
           "key": "Cross-Origin-Opener-Policy",

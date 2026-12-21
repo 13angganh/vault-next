@@ -102,12 +102,12 @@ export function ReauthDialog({ open, reason, onSuccess, onCancel }: ReauthDialog
           )}
           <div className="reauth__actions">
             {canBio && (
-              <Button variant="ghost" onClick={() => setBio(true)} leftIcon={<Fingerprint size={16} />} disabled={locked}>
+              <Button variant="ghost" className="reauth__bio" onClick={() => setBio(true)} leftIcon={<Fingerprint size={16} />} disabled={locked}>
                 Sidik jari
               </Button>
             )}
             <Button variant="ghost" onClick={cancel}>Batal</Button>
-            <Button variant="gold" onClick={() => void submit()} loading={busy} disabled={!input || busy || locked}>
+            <Button variant="primary" onClick={() => void submit()} loading={busy} disabled={!input || busy || locked}>
               Lanjutkan
             </Button>
           </div>

@@ -350,9 +350,9 @@ export function BackupModal({ onClose }: BackupModalProps) {
                 </p>
               )}
 
-              <label className="form-hint backup-hint-opt" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <label className="rp-ack backup-hint-opt">
                 <input type="checkbox" checked={includeHint} onChange={(e) => setIncludeHint(e.target.checked)} />
-                Sertakan petunjuk password di berkas (tidak terenkripsi)
+                <span>Sertakan petunjuk password di berkas (tidak terenkripsi)</span>
               </label>
               <Button variant="primary" className="backup-action-btn"
                 onClick={() => requireReauth('Unduh backup vault', () => { void handleExport(); })}

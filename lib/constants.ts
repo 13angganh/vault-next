@@ -67,10 +67,15 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * pelindung privasi saat ke latar. Format kripto (lib/crypto.ts), daftar kunci penyimpanan, dan format backup .vault TIDAK berubah;
  * frasa 5 kata lama tetap memulihkan.
  *
+ * 2.5.1 = PATCH (kerapian tata letak, tanpa perubahan data/kripto): baris aksi seragam di semua sheet Pengaturan (footer menempel,
+ * tombol tunggal selebar penuh, [sekunder | utama]), panel Frasa pemulihan & Ubah master password dirapikan, Kelola kategori tidak
+ * lagi melebar melewati layar (tombol kustom terlihat tanpa geser), checkbox/kolom frasa/nama kategori terpotong diperbaiki,
+ * Permissions-Policy tanpa direktif `bluetooth` yang tak dikenali.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.5.0';
+export const APP_VERSION = '2.5.1';
 
 /** v2.3.3: panjang minimum master password (vault baru dan, sejak v2.3.5, saat mengubah master password). */
 export const MIN_MASTER_PW_LENGTH = 12;

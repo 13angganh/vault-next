@@ -26,7 +26,7 @@ function atur(meta: VaultMeta, unlocked = true) {
   useAppStore.setState({ isUnlocked: unlocked, masterPw: unlocked ? 'pw-lama' : '', vaultMeta: meta });
 }
 const isi = (id: string, v: string) => fireEvent.change(document.getElementById(id) as HTMLElement, { target: { value: v } });
-const kirim = () => fireEvent.click(screen.getByRole('button', { name: /Ubah Master Password/ }));
+const kirim = () => fireEvent.click(screen.getByRole('button', { name: /Ubah Password/ }));
 
 beforeEach(() => { vi.clearAllMocks(); });
 

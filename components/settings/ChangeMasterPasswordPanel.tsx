@@ -18,14 +18,17 @@ import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
 import { masterPasswordProblem } from '@/lib/masterPasswordPolicy';
 import { useAppStore } from '@/lib/store/appStore';
 import { Button } from '@/components/ui/primitives';
+import { PanelFooter } from '@/components/ui/PanelSheet';
 import { PasswordStrengthMeter } from '@/components/ui/PasswordStrengthMeter';
 
 interface Props {
   /** Dipanggil setelah sukses dan pesan sukses sempat tampil. */
   onDone?: () => void;
+  /** Dipanggil saat pengguna menekan Batal (menutup sheet). Bawaan: `onDone`. */
+  onCancel?: () => void;
 }
 
-export function ChangeMasterPasswordPanel({ onDone }: Props = {}) {
+export function ChangeMasterPasswordPanel({ onDone, onCancel }: Props = {}) {
   const hasRecovery = useAppStore((s) => !!s.vaultMeta?.encMasterBySeed);
   const currentHint = useAppStore((s) => s.vaultMeta?.hint ?? '');
 
@@ -73,9 +76,9 @@ export function ChangeMasterPasswordPanel({ onDone }: Props = {}) {
   if (done) {
     return (
       <div className="pin-settings" role="status">
-        <p className="form-hint" style={{ color: 'var(--success)' }}>
-          <CheckCircle2 size={17} style={{ display: 'inline', verticalAlign: 'middle', marginRight: 4 }} />
-          Master password berhasil diubah.
+        <p className="pin-settings__ok">
+          <CheckCircle2 size={18} aria-hidden="true" />
+          <span>Master password berhasil diubah.</span>
         </p>
         <p className="form-hint">
           PIN sesi direset — atur PIN lagi di Pengaturan bila perlu. Salinan backup yang tersimpan di perangkat ini sudah
@@ -115,14 +118,14 @@ export function ChangeMasterPasswordPanel({ onDone }: Props = {}) {
       {hasRecovery && (
         <div className="form-group">
           <label className="form-label" htmlFor="cmp-phrase">Frasa pemulihan</label>
-          <textarea id="cmp-phrase" className="input mono" rows={3} value={phrase}
+          <textarea id="cmp-phrase" className="input mono input--phrase" rows={3} value={phrase}
             autoCapitalize="off" autoCorrect="off" spellCheck={false}
             placeholder="Ketik frasa pemulihan Anda (5 atau 12 kata)"
             onChange={(e) => { setPhrase(e.target.value); setError(''); }} disabled={loading || drop} />
           <p className="form-hint">Frasa menyimpan password; ia ikut diperbarui agar tetap bisa memulihkan vault ini.</p>
-          <label className="form-hint" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <label className="rp-ack" style={{ marginTop: 12 }}>
             <input type="checkbox" checked={drop} onChange={(e) => { setDrop(e.target.checked); setError(''); }} disabled={loading} />
-            Saya tidak punya frasanya — buang pemulihan lewat frasa
+            <span>Saya tidak punya frasanya — buang pemulihan lewat frasa</span>
           </label>
           {drop && <p className="form-hint">Setelah itu buat frasa 12 kata baru lewat Pengaturan → Frasa pemulihan.</p>}
         </div>
@@ -137,11 +140,13 @@ export function ChangeMasterPasswordPanel({ onDone }: Props = {}) {
 
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      <div className="pin-settings__form-actions">
+      {/* v2.5.1: aksi menempel di bawah sheet — dulu satu tombol setengah lebar di ujung isi yang panjang (harus digulir) */}
+      <PanelFooter>
+        <Button variant="ghost" onClick={() => (onCancel ?? onDone)?.()} disabled={loading}>Batal</Button>
         <Button variant="primary" onClick={submit} disabled={loading} leftIcon={!loading ? <KeyRound size={17} /> : undefined}>
-          {loading ? <Loader2 size={17} style={{ animation: 'spin 1s linear infinite' }} /> : 'Ubah Master Password'}
+          {loading ? <Loader2 size={17} style={{ animation: 'spin 1s linear infinite' }} /> : 'Ubah Password'}
         </Button>
-      </div>
+      </PanelFooter>
     </div>
   );
 }

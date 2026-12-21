@@ -15,6 +15,7 @@ import { Lock, Unlock, Plus, Pencil, Trash2, AlertTriangle, Loader2 } from 'luci
 import { setupPin, verifyPin, removePin, hasPinSetup, hasPinPreference } from '@/lib/vaultService';
 import { useAppStore } from '@/lib/store/appStore';
 import { Button }      from '@/components/ui/primitives';
+import { PanelFooter } from '@/components/ui/PanelSheet';
 import { PIN_LENGTH, clearPinLength } from '@/lib/pinLength';
 
 type PINMode = 'idle' | 'setup' | 'change-verify' | 'change-new' | 'remove-verify';
@@ -144,15 +145,15 @@ export function PINSettingsPanel({ startInSetup = false, onDone }: PINSettingsPa
             PIN hanya berlaku selama aplikasi terbuka. Setelah ditutup atau dimuat ulang, masuk dengan master password
             lalu atur PIN lagi.
           </p>
-          <div className="pin-settings__actions">
+          <PanelFooter>
             {!localPinExists ? (
               <>
-                <Button variant="primary" onClick={() => { setMode('setup'); setPinErr(''); }} leftIcon={<Plus size={17} />}>
-                  Buat PIN
-                </Button>
                 {pendingPref && (
                   <Button variant="ghost" onClick={handleDisablePending}>Nonaktifkan PIN</Button>
                 )}
+                <Button variant="primary" onClick={() => { setMode('setup'); setPinErr(''); }} leftIcon={<Plus size={17} />}>
+                  Buat PIN
+                </Button>
               </>
             ) : (
               <>
@@ -164,7 +165,7 @@ export function PINSettingsPanel({ startInSetup = false, onDone }: PINSettingsPa
                 </Button>
               </>
             )}
-          </div>
+          </PanelFooter>
         </>
       )}
 
@@ -172,12 +173,12 @@ export function PINSettingsPanel({ startInSetup = false, onDone }: PINSettingsPa
         <>
           <h4 className="pin-settings__form-title">Buat PIN Baru</h4>
           {renderPinInputs(true)}
-          <div className="pin-settings__form-actions">
+          <PanelFooter>
             <Button variant="ghost" onClick={reset} disabled={loading}>Batal</Button>
             <Button variant="primary" onClick={handleSetupSubmit} disabled={loading}>
               {loading ? spinner : 'Buat PIN'}
             </Button>
-          </div>
+          </PanelFooter>
         </>
       )}
 
@@ -185,12 +186,12 @@ export function PINSettingsPanel({ startInSetup = false, onDone }: PINSettingsPa
         <>
           <h4 className="pin-settings__form-title">Verifikasi PIN Lama</h4>
           {renderPinInputs(false)}
-          <div className="pin-settings__form-actions">
+          <PanelFooter>
             <Button variant="ghost" onClick={reset} disabled={loading}>Batal</Button>
             <Button variant="primary" onClick={handleChangeVerify} disabled={loading}>
               {loading ? spinner : 'Lanjut'}
             </Button>
-          </div>
+          </PanelFooter>
         </>
       )}
 
@@ -198,12 +199,12 @@ export function PINSettingsPanel({ startInSetup = false, onDone }: PINSettingsPa
         <>
           <h4 className="pin-settings__form-title">PIN Baru</h4>
           {renderPinInputs(true)}
-          <div className="pin-settings__form-actions">
+          <PanelFooter>
             <Button variant="ghost" onClick={reset} disabled={loading}>Batal</Button>
             <Button variant="primary" onClick={handleChangeNew} disabled={loading}>
               {loading ? spinner : 'Simpan PIN Baru'}
             </Button>
-          </div>
+          </PanelFooter>
         </>
       )}
 
@@ -215,12 +216,12 @@ export function PINSettingsPanel({ startInSetup = false, onDone }: PINSettingsPa
             Masukkan PIN untuk mengonfirmasi penghapusan.
           </p>
           {renderPinInputs(false)}
-          <div className="pin-settings__form-actions">
+          <PanelFooter>
             <Button variant="ghost" onClick={reset} disabled={loading}>Batal</Button>
             <Button variant="danger" onClick={handleRemoveVerify} disabled={loading} leftIcon={!loading ? <Trash2 size={17} /> : undefined}>
               {loading ? spinner : 'Hapus PIN'}
             </Button>
-          </div>
+          </PanelFooter>
         </>
       )}
     </div>

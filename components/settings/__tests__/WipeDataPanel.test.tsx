@@ -11,7 +11,7 @@ import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { useAppStore } from '@/lib/store/appStore';
 import { LS_KEY, LS_META, LS_NETWORKS, LS_CATS } from '@/lib/storage';
 
-const tombol = () => screen.getByRole('button', { name: /Hapus semua data/ });
+const tombol = () => screen.getByRole('button', { name: /Hapus Semua/ });
 const ketik = (v: string) => fireEvent.change(screen.getByLabelText(/Ketik/), { target: { value: v } });
 
 beforeEach(() => {

@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { Copy, Check, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { copyToClipboard } from '@/lib/clipboard';
 import { Button, ConfirmDialog } from '@/components/ui/primitives';
+import { PanelFooter } from '@/components/ui/PanelSheet';
 
 export const QUIZ_WORD_COUNT = 3;
 
@@ -68,8 +69,12 @@ export function pickQuizPositions(wordCount: number, n = QUIZ_WORD_COUNT): numbe
   return [...picked].sort((a, b) => a - b);
 }
 
-export function RecoveryPhraseQuiz({ phrase, onPassed, onBack, passLabel = 'Lanjut' }: {
-  phrase: string; onPassed: () => void; onBack: () => void; passLabel?: string;
+/**
+ * `layout`: 'setup' (bawaan) = gaya layar-kunci/pembuatan vault (input `setup-input`, tombol emas inline);
+ *           'sheet' = gaya sheet Pengaturan (input `input`, galat `form-error`, aksi di footer menempel — `PanelFooter`).
+ */
+export function RecoveryPhraseQuiz({ phrase, onPassed, onBack, passLabel = 'Lanjut', layout = 'setup' }: {
+  phrase: string; onPassed: () => void; onBack: () => void; passLabel?: string; layout?: 'setup' | 'sheet';
 }) {
   const words = useMemo(() => phrase.split(' '), [phrase]);
   const positions = useMemo(() => pickQuizPositions(words.length), [words.length]);
@@ -81,6 +86,36 @@ export function RecoveryPhraseQuiz({ phrase, onPassed, onBack, passLabel = 'Lanj
     if (!ok) { setError('Ada kata yang tidak cocok. Periksa catatanmu, lalu coba lagi.'); return; }
     onPassed();
   };
+
+  if (layout === 'sheet') {
+    return (
+      <div className="pin-settings">
+        <p className="form-hint">Buktikan frasa sudah dicatat dengan benar: ketik kata pada posisi berikut.</p>
+        {positions.map((p, i) => (
+          <div key={p} className="form-group">
+            <label className="form-label" htmlFor={`rpq-${p}`}>Kata ke-{p + 1}</label>
+            <input
+              id={`rpq-${p}`}
+              className="input mono"
+              value={answers[i]}
+              onChange={(e) => { const next = [...answers]; next[i] = e.target.value; setAnswers(next); setError(''); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') check(); }}
+              aria-label={`Kata ke-${p + 1}`}
+              autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+              translate="no"
+            />
+          </div>
+        ))}
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <PanelFooter>
+          <Button variant="ghost" onClick={onBack} leftIcon={<ArrowLeft size={14} />}>Lihat lagi</Button>
+          <Button variant="primary" onClick={check} disabled={answers.some((a) => !a.trim())}>
+            {passLabel}
+          </Button>
+        </PanelFooter>
+      </div>
+    );
+  }
 
   return (
     <div className="rp-quiz">

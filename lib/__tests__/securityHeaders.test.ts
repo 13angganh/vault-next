@@ -55,6 +55,10 @@ describe('header keamanan v2.5.0 (audit v2.4.0 #31)', () => {
     expect(next['Content-Security-Policy']).not.toMatch(/googleapis|gstatic/);
     expect(next['Content-Security-Policy']).toContain("worker-src 'self'");
     expect(next['Permissions-Policy']).toContain('camera=()');
+    // v2.5.1: hanya direktif yang dikenali browser (bluetooth tidak dikenali → peringatan konsol di tiap halaman)
+    for (const d of next['Permissions-Policy'].split(',').map((x: string) => x.trim().split('=')[0])) {
+      expect(['camera', 'microphone', 'geolocation', 'payment', 'usb', 'serial', 'hid']).toContain(d);
+    }
     expect(next['Cross-Origin-Opener-Policy']).toBe('same-origin');
     for (const k of ['Permissions-Policy', 'Cross-Origin-Opener-Policy', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy']) {
       expect(next[k]).toBe(v[k]);

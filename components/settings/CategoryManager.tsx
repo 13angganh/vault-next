@@ -547,12 +547,14 @@ export function CategoryManager({ onClose }: CategoryManagerProps) {
             Kembalikan ke field bawaan
           </button>
 
-          <div className="cat-manager-form__actions">
-            <Button variant="ghost" onClick={() => setMode('list')}>Batal</Button>
-            <Button variant="primary" onClick={handleSaveFields} loading={saving} disabled={saving}>
-              {saving ? 'Menyimpan…' : 'Simpan'}
-            </Button>
-          </div>
+        </div>
+
+        {/* v2.5.1: aksi menempel di bawah (di luar area gulir) — pola yang sama dengan semua sheet Pengaturan */}
+        <div className="cat-manager__footer">
+          <Button variant="ghost" onClick={() => setMode('list')}>Batal</Button>
+          <Button variant="primary" onClick={handleSaveFields} loading={saving} disabled={saving}>
+            {saving ? 'Menyimpan…' : 'Simpan'}
+          </Button>
         </div>
       </div>
       <ToastContainer />
@@ -679,10 +681,12 @@ export function CategoryManager({ onClose }: CategoryManagerProps) {
             </span>
           </div>
 
-          <div className="cat-manager-form__actions">
-            <Button variant="ghost" onClick={() => setMode('list')}>Batal</Button>
-            <Button variant="primary" onClick={handleSave} loading={saving} disabled={saving}>{saving ? 'Menyimpan…' : (mode === 'add' ? 'Tambah' : 'Simpan')}</Button>
-          </div>
+        </div>
+
+        {/* v2.5.1: aksi menempel di bawah (di luar area gulir) */}
+        <div className="cat-manager__footer">
+          <Button variant="ghost" onClick={() => setMode('list')}>Batal</Button>
+          <Button variant="primary" onClick={handleSave} loading={saving} disabled={saving}>{saving ? 'Menyimpan…' : (mode === 'add' ? 'Tambah' : 'Simpan')}</Button>
         </div>
       </div>
       <ToastContainer />
@@ -757,7 +761,7 @@ export function CategoryManager({ onClose }: CategoryManagerProps) {
                 : 'rgba(156,163,175,0.15)';
               const isLocked = isCategoryLocked(cat.id, lockedCatIds);
               return (
-                <div key={cat.id} className="cat-manager__item">
+                <div key={cat.id} className="cat-manager__item cat-manager__item--custom">
                   <span
                     className="cat-manager__item-icon-wrap"
                     style={{ backgroundColor: iconBg }}
@@ -805,7 +809,11 @@ export function CategoryManager({ onClose }: CategoryManagerProps) {
           </div>
         )}
 
-        <Button variant="primary" className="cat-manager__add-btn" onClick={() => setMode('add')} leftIcon={<Plus size={16} />}>
+      </div>
+
+      {/* v2.5.1: tombol utama menempel di bawah; dulu `position: sticky` melayang menimpa baris daftar */}
+      <div className="cat-manager__footer">
+        <Button variant="primary" onClick={() => setMode('add')} leftIcon={<Plus size={16} />}>
           Tambah Kategori
         </Button>
       </div>
