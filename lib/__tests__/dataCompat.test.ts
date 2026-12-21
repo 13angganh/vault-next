@@ -82,6 +82,7 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
   }
 
   // v2.1.0: pembaruan Next.js 16.3.2 → 16.4.6 diminta pemilik proyek — SATU-SATUNYA perubahan dependensi sejak v1.11.0.
+  // v2.5.2: pembaruan Next.js 16.4.6 → 16.5.3 (stabil terbaru) diminta pemilik proyek; pola yang sama (next + eslint-config-next saja).
   // Kontrak "tanpa dependensi baru" tetap dijaga: package.json harus identik dengan v1.11.0 setelah pembaruan itu dibatalkan.
   // package-lock.json berubah karena pembaruan itu → dikunci ulang ke baseline v2.1.0 di bawah (perubahan berikutnya wajib disengaja).
   // v2.2.0+: satu-satunya perubahan lock = dua field "version" akar (ikut APP_VERSION). Dependensi tidak berubah:
@@ -93,18 +94,22 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
   // pengembangan rentan (vitest/@vitest/ui 4.1.12, vite 8.4.5, tsx, esbuild, @babel/core, @typescript-eslint/*, dll.) dinaikkan DI DALAM
   // rentang package.json yang sudah ada (package.json tidak berubah). Hash lama (v2.3.5):
   // 10518f8da1f8a0a3b1836ff9ad32c0826210c1ca5f758f5afac9e9e4ded74f87.
-  it('package-lock.json identik byte-per-byte dengan baseline v2.5.0 (Next.js 16.4.6; npm audit bersih, #33) selain dua field version akar', () => {
+  // v2.5.2 (permintaan pemilik: "update next.js ke versi terbaru latest stable"): baseline dikunci ulang untuk Next.js 16.5.3.
+  // Perubahan lock = keluarga Next (next, @next/*, @swc/helpers, eslint-config-next, @next/safe-image-optimization* baru di 16.5) +
+  // patch transitif yang ikut terselesaikan (sharp 0.35.6 dan paket pendampingnya, @emnapi/runtime, fastq). package.json hanya
+  // next dan eslint-config-next. Hash lama (v2.5.0/v2.5.1): 9fd93311edca0c46ebe60c90132020638733df22af1b566f20d336391ad8dbae.
+  it('package-lock.json identik byte-per-byte dengan baseline v2.5.2 (Next.js 16.5.3; npm audit bersih) selain dua field version akar', () => {
     const netral = (s: string) => { let n = 0; return s.replace(/"version": "\d+\.\d+\.\d+"/g, (m) => (n++ < 2 ? '"version": "2.1.0"' : m)); };
-    expect(fileSha('package-lock.json', netral)).toBe('9fd93311edca0c46ebe60c90132020638733df22af1b566f20d336391ad8dbae');
+    expect(fileSha('package-lock.json', netral)).toBe('4e3beec050e49a6b970110df9dabb149b151ab2e5b72ec9994c971e721aec6c3');
   });
 
   it('package-lock.json konsisten dengan package.json untuk Next.js dan eslint-config-next', () => {
     const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf-8'));
     const pk = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8'));
     expect(lock.packages['node_modules/next'].version).toBe(pk.dependencies.next);
-    expect(lock.packages['node_modules/next'].version).toBe('16.4.6');
-    expect(lock.packages['node_modules/eslint-config-next'].version).toMatch(/^16\.4\./);
-    expect(lock.packages[''].dependencies.next).toBe('16.4.6');
+    expect(lock.packages['node_modules/next'].version).toBe('16.5.3');
+    expect(lock.packages['node_modules/eslint-config-next'].version).toMatch(/^16\.5\./);
+    expect(lock.packages[''].dependencies.next).toBe('16.5.3');
   });
 
   it('public/sw.js identik dengan baseline v2.5.0 selain baris CACHE_VER (diubah hanya lewat npm run sw-version)', () => {
@@ -114,13 +119,13 @@ describe('Kontrak 1 — file BEKU & konfigurasi identik dengan v1.11.0 (SHA-256)
     expect(fileSha('public/sw.js', neutral)).toBe('87ef1ae6279d5449eaa9421e7580bf22e87471923ca31a66d1104d6ca668e053');
   });
 
-  it('package.json: skrip npm + dependencies + devDependencies identik dengan v1.11.0 KECUALI pembaruan Next.js v2.1.0 (tanpa dependensi baru)', () => {
+  it('package.json: skrip npm + dependencies + devDependencies identik dengan v1.11.0 KECUALI pembaruan Next.js (v2.1.0, v2.5.2; tanpa dependensi baru)', () => {
     const pk = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf-8'));
     const deps = { ...pk.dependencies };
     const dev = { ...pk.devDependencies };
     // pembaruan yang disengaja: harus persis ini …
-    expect(deps.next).toBe('16.4.6');
-    expect(dev['eslint-config-next']).toBe('^16.4.6');
+    expect(deps.next).toBe('16.5.3');
+    expect(dev['eslint-config-next']).toBe('^16.5.3');
     // … dan setelah dibatalkan, SEMUANYA harus sama dengan v1.11.0 (menangkap dependensi lain yang berubah/bertambah)
     deps.next = '16.3.2';
     dev['eslint-config-next'] = '^16.3.2';

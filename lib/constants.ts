@@ -72,10 +72,13 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * lagi melebar melewati layar (tombol kustom terlihat tanpa geser), checkbox/kolom frasa/nama kategori terpotong diperbaiki,
  * Permissions-Policy tanpa direktif `bluetooth` yang tak dikenali.
  *
+ * 2.5.2 = PATCH (pemeliharaan): Next.js 16.4.6 → 16.5.3 (stabil terbaru; hanya `next` dan `eslint-config-next` yang naik, React/TypeScript/
+ * ESLint tidak berubah). Tanpa perubahan kode aplikasi, data, kripto, atau format backup.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.5.1';
+export const APP_VERSION = '2.5.2';
 
 /** v2.3.3: panjang minimum master password (vault baru dan, sejak v2.3.5, saat mengubah master password). */
 export const MIN_MASTER_PW_LENGTH = 12;
