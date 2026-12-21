@@ -1176,3 +1176,9 @@
 }
 .entry-card__qc-btn:hover { color: var(--gold); border-color: var(--gold-border); background: var(--gold-dim); }
 .entry-card__qc-btn--copied { color: var(--teal) !important; border-color: color-mix(in srgb, var(--success) 30%, transparent) !important; background: color-mix(in srgb, var(--success) 8%, transparent) !important; }
+
+/* v2.5.0 (audit #24): samarkan kata seed + hasil pemeriksaan BIP-39 */
+.seed-mask-toggle { margin-left: auto; margin-right: var(--space-2); }
+.seed-check { margin-top: var(--space-2); }
+.seed-check--warn { color: var(--gold-text); }
+.seed-check--ok { color: var(--success); }

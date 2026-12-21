@@ -294,7 +294,8 @@ export function LockScreen({ onUnlocked }: LockScreenProps) {
                     onKeyDown={(e) => e.key === 'Enter' && handleMasterSubmit()}
                     placeholder="Masukkan master password…"
                     autoFocus
-                    autoComplete="current-password"
+                    // v2.5.0 (audit #22): jangan undang password manager browser menyimpan master password (tersinkron ke cloud)
+                    autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore
                     disabled={loading}
                   />
                   <button className="ls-pw-toggle" type="button"

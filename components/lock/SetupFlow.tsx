@@ -12,6 +12,7 @@ import { Eye, EyeOff, ShieldCheck, KeyRound, ArrowRight, ArrowLeft, CheckCircle2
 import { generateRecoveryPhrase, RECOVERY_WORD_COUNT } from '@/lib/recoveryPhrase';
 import { RecoveryWords, RecoveryPhraseQuiz, CopySecretButton } from '@/components/lock/RecoveryPhraseQuiz';
 import { Button } from '@/components/ui/primitives';
+import { masterPasswordProblem } from '@/lib/masterPasswordPolicy';
 import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
 
 interface SetupFlowProps {
@@ -52,7 +53,9 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
     setError('');
     // v2.3.3: master password = satu-satunya penghalang offline bila penyimpanan browser tersalin → minimal 12 karakter.
     // Hanya berlaku untuk vault BARU; vault lama dengan password lebih pendek tetap bisa dibuka (tidak ada pemeriksaan di unlock).
-    if (pw.length < MIN_MASTER_PW_LENGTH) { setError(`Password minimal ${MIN_MASTER_PW_LENGTH} karakter`); return; }
+    // v2.5.0 (audit #21): selain panjang, tolak pola yang paling cepat ditebak (kata umum, urutan, kurang beragam).
+    const problem = masterPasswordProblem(pw);
+    if (problem) { setError(problem); return; }
     if (pw !== pwConfirm) { setError('Password tidak cocok'); return; }
     setStep('hint');
   };
@@ -102,6 +105,8 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
       {step === 'password' && (
         <div className="setup-panel">
           <h3 className="setup-panel__title">Buat Master Password</h3>
+          {/* v2.5.0 (audit #22) */}
+          <p className="form-hint setup-pm-note">Jangan simpan master password di password manager browser — tersinkron ke akun cloud.</p>
           <div className="setup-panel__fields">
             <div className="setup-panel__field-wrap">
               <input
@@ -109,6 +114,7 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
                 value={pw}
                 onChange={(e) => { setPw(e.target.value); setError(''); }}
                 placeholder="Master password…"
+                autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore
                 autoFocus
                 className={`setup-input${!!error && pw.length > 0 ? ' setup-input--error' : ''}`}
               />
@@ -138,6 +144,7 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
                 value={pwConfirm}
                 onChange={(e) => { setPwConfirm(e.target.value); setError(''); }}
                 placeholder="Konfirmasi password…"
+                autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore
                 onKeyDown={(e) => e.key === 'Enter' && handlePasswordNext()}
                 className={`setup-input${!!error && pwConfirm.length > 0 && pw !== pwConfirm ? ' setup-input--error' : ''}`}
               />

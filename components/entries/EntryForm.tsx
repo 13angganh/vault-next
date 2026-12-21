@@ -7,6 +7,8 @@ import { getBrandIconBySlug, suggestBrandIcons } from '@/lib/brand-icons';
 import { Button, Toggle, ConfirmDialog } from '@/components/ui/primitives';
 import { useAppStore }           from '@/lib/store/appStore';
 import { saveVault }              from '@/lib/vaultService';
+import { checkSeedPhrase, type SeedCheck } from '@/lib/bip39';
+import { useReauth }              from '@/components/lock/ReauthDialog';
 import { CategoryIcon }           from '@/components/entries/CategoryIcon';
 import { EntryIcon }              from '@/components/entries/EntryIcon';
 import { BrandIconPicker }        from '@/components/entries/BrandIconPicker';
@@ -283,6 +285,18 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
   const [confirmEmptyEntry, setConfirmEmptyEntry] = useState(false);
   const [seedWords,   setSeedWords]   = useState<string[]>(entry?.seedPhrase ?? Array(12).fill(''));
   const [seedMode,    setSeedMode]    = useState<'grid' | 'text'>('grid');
+  // v2.5.0 (audit #24): kolom kata seed tersamar secara bawaan (type="password" → keyboard memakai mode incognito dan
+  // kata tidak terbaca orang di sekitar). Membuka seed yang SUDAH tersimpan wajib verifikasi ulang (#18) — tanpa ini
+  // form Edit menjadi jalan pintas melihat seed.
+  const [seedMasked,  setSeedMasked]  = useState(true);
+  const hadSavedSeed = !!entry?.seedPhrase?.some((w) => w.trim());
+  const { requireReauth, reauthDialog } = useReauth();
+  const [seedCheck, setSeedCheck] = useState<SeedCheck | null>(null);
+  /** Menampilkan kata seed (atau mode teks yang selalu terbaca) — verifikasi ulang bila ada seed tersimpan. */
+  const unmaskSeed = (then?: () => void) => {
+    const go = () => { setSeedMasked(false); then?.(); };
+    if (hadSavedSeed) requireReauth('Tampilkan seed phrase', go); else go();
+  };
 
   // v1.10.3: Crypto — multi-jaringan, multi-alamat per jaringan. MURNI
   // TAMBAHAN, terpisah dari network/walletAddr/walletPw lama di atas
@@ -390,7 +404,18 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
     (typeof entry !== 'undefined' && entry?.seedPhrase) ? entry.seedPhrase : Array(12).fill('')
   ));
 
-  const switchSeedMode = (next: 'grid' | 'text') => {
+  // v2.5.0 (audit #24): pemeriksaan BIP-39 (peringatan saja)
+  useEffect(() => {
+    let on = true;
+    const words = seedMode === 'text' ? seedRawText.trim().split(/\s+/).filter(Boolean) : seedWords;
+    if (!words.some((w) => w.trim())) { setSeedCheck(null); return; }
+    checkSeedPhrase(words).then((r) => { if (on) setSeedCheck(r); }).catch(() => {});
+    return () => { on = false; };
+  }, [seedWords, seedRawText, seedMode]);
+
+  const switchSeedMode = (next: 'grid' | 'text', alreadyUnmasked = false) => {
+    // v2.5.0 (audit #24): mode teks tidak bisa disamarkan → masuk mode teks = menampilkan seed.
+    if (next === 'text' && seedMasked && !alreadyUnmasked) { unmaskSeed(() => switchSeedMode('text', true)); return; }
     if (next === 'text') {
       // Sync raw text dari seedWords terkini saat masuk mode text
       setSeedRawText(seedToText(seedWords));
@@ -859,6 +884,12 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
       <div className="form-group">
         <div className="form-label-row">
           <label className="form-label">Seed Phrase ({wordCount} kata)</label>
+          {/* v2.5.0 (audit #24): samarkan/tampilkan kata */}
+          <button type="button" className="ibtn seed-mask-toggle"
+            onClick={() => (seedMasked ? unmaskSeed() : (setSeedMasked(true), seedMode === 'text' && switchSeedMode('grid')))}
+            aria-label={seedMasked ? 'Tampilkan kata seed' : 'Samarkan kata seed'}>
+            {seedMasked ? <Eye size={14} /> : <EyeOff size={14} />}
+          </button>
           {/* Tab switcher mode */}
           <div className="seed-mode-tabs">
             <button
@@ -886,10 +917,14 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
                 <div key={i} className="seed-grid__item">
                   <span className="seed-grid__num">{i + 1}</span>
                   <input
-                    type="text"
+                    type={seedMasked ? 'password' : 'text'}
                     className="input seed-grid__input mono"
                     value={w}
                     placeholder={`kata ${i + 1}`}
+                    aria-label={`Kata seed ${i + 1}`}
+                    aria-invalid={seedCheck?.unknown.includes(i) || undefined}
+                    translate="no"
+                    data-1p-ignore data-lpignore="true" data-bwignore
                     onChange={(e) => {
                       const updated = [...seedWords];
                       updated[i] = e.target.value;
@@ -978,6 +1013,7 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
             </Button>
           )}
         </div>
+        <SeedCheckHint check={seedCheck} />
       </div>
     );
   };
@@ -1489,6 +1525,31 @@ export function EntryForm({ entry, onClose, onSaved }: EntryFormProps) {
         currentSlug={brandIconSlug}
         onSelect={setBrandIconSlug}
       />
+      {reauthDialog}
     </>
   );
+}
+
+/** v2.5.0 (audit #24): hasil pemeriksaan BIP-39 — peringatan saja, tidak memblokir penyimpanan. */
+function SeedCheckHint({ check }: { check: SeedCheck | null }) {
+  if (!check || check.count === 0) return null;
+  if (check.unknown.length) {
+    return (
+      <p className="form-hint seed-check seed-check--warn" role="status">
+        Kata ke-{check.unknown.map((i) => i + 1).join(', ')} tidak ada di daftar BIP-39 — periksa ejaannya.
+        Abaikan bila dompetmu tidak memakai BIP-39.
+      </p>
+    );
+  }
+  if (check.checksum === 'bad') {
+    return (
+      <p className="form-hint seed-check seed-check--warn" role="status">
+        Checksum BIP-39 tidak cocok — mungkin ada kata yang salah atau tertukar urutannya. Abaikan bila dompetmu tidak memakai BIP-39.
+      </p>
+    );
+  }
+  if (check.checksum === 'ok') {
+    return <p className="form-hint seed-check seed-check--ok" role="status">Seed phrase valid menurut BIP-39 ✓</p>;
+  }
+  return null;
 }

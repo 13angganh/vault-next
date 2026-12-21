@@ -57,9 +57,9 @@ describe('SetupFlow — langkah 1: Master Password', () => {
     expect(container.querySelectorAll('.setup-step__dot')).toHaveLength(4);
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
 
-    fireEvent.change(pwInput(), { target: { value: 'abcdefghijkl' } });
+    fireEvent.change(pwInput(), { target: { value: 'Kuda-Batu-7x' } });
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
-    fireEvent.change(confirmInput(), { target: { value: 'abcdefghijkl' } });
+    fireEvent.change(confirmInput(), { target: { value: 'Kuda-Batu-7x' } });
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeEnabled();
   });
 
@@ -73,23 +73,23 @@ describe('SetupFlow — langkah 1: Master Password', () => {
 
   it('tepat 12 karakter diterima', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    isiPassword('abcdefghijkl');
+    isiPassword('Kuda-Batu-7x');
     lanjut();
     expect(screen.getByRole('heading', { name: /Petunjuk Password/ })).toBeInTheDocument();
   });
 
   it('konfirmasi berbeda ditolak dengan pesan "Password tidak cocok"; mengetik lagi menghapus pesan', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    isiPassword('abcdefghijkl', 'abcdefghijkm');
+    isiPassword('Kuda-Batu-7x', 'Kuda-Batu-7y');
     lanjut();
     expect(screen.getByText('Password tidak cocok')).toBeInTheDocument();
-    fireEvent.change(confirmInput(), { target: { value: 'abcdefghijkl' } });
+    fireEvent.change(confirmInput(), { target: { value: 'Kuda-Batu-7x' } });
     expect(screen.queryByText('Password tidak cocok')).not.toBeInTheDocument();
   });
 
   it('menekan Enter di kolom konfirmasi sama dengan menekan Lanjut', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    isiPassword('abcdefghijkl');
+    isiPassword('Kuda-Batu-7x');
     fireEvent.keyDown(confirmInput(), { key: 'Enter' });
     expect(screen.getByRole('heading', { name: /Petunjuk Password/ })).toBeInTheDocument();
   });
@@ -268,7 +268,7 @@ describe('SetupFlow — kuis verifikasi frasa (v2.5.0, audit #29)', () => {
 describe('SetupFlow — langkah 4: Selesai', () => {
   it('ringkasan: password disamarkan sepanjang aslinya (min 12 titik), petunjuk, dan recovery TANPA menampilkan frasa', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    keRecovery('abcdefghijkl', 'Nama kucing');
+    keRecovery('Kuda-Batu-7x', 'Nama kucing');
     const kelimaKata = kata(); // kata yang benar-benar tampil di langkah 3
     fireEvent.click(screen.getByRole('checkbox'));
     lanjut();
@@ -286,7 +286,7 @@ describe('SetupFlow — langkah 4: Selesai', () => {
 
   it('password terpendek yang diizinkan (12) tampil 12 titik; petunjuk kosong tampil "(tidak diset)"', () => {
     render(<SetupFlow onComplete={async () => {}} />);
-    keSelesai('abcdefghijkl', '');
+    keSelesai('Kuda-Batu-7x', '');
     expect(screen.getByText('•'.repeat(12))).toBeInTheDocument();
     expect(screen.getByText('(tidak diset)')).toBeInTheDocument();
   });

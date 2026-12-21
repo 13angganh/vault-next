@@ -16,6 +16,7 @@ import {
 } from '@/lib/bioSession';
 import { removePrfBlob } from '@/lib/bioPrf';
 import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
+import { masterPasswordProblem } from '@/lib/masterPasswordPolicy';
 import {
   lsGet, lsSet, lsRemove, lsGetJson, lsSetJson,
   saveVaultData, loadVaultData, hasVaultData, clearAllVaultData,
@@ -334,6 +335,9 @@ export async function changeMasterPassword(opts: ChangeMasterPasswordOptions): P
   const { oldPw, newPw, recoveryPhrase, dropRecovery = false } = opts;
 
   if (newPw.length < MIN_MASTER_PW_LENGTH) throw new Error(`Password baru minimal ${MIN_MASTER_PW_LENGTH} karakter`);
+  // v2.5.0 (audit #21): pertahanan berlapis — aturan yang sama dengan UI.
+  const weak = masterPasswordProblem(newPw);
+  if (weak) throw new Error(weak.replace(/^Password /, 'Password baru '));
   if (newPw === oldPw) throw new Error('Password baru tidak boleh sama dengan password lama');
   if (opts.hint !== undefined && opts.hint.trim() && opts.hint.toLowerCase().includes(newPw.toLowerCase())) {
     throw new Error('Petunjuk tidak boleh memuat password');
