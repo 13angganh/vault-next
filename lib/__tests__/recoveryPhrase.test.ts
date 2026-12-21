@@ -1,7 +1,7 @@
 /**
  * lib/__tests__/recoveryPhrase.test.ts — Aurum Vault v2.0.0 (Tahap 4)
  *
- * Keputusan terkunci: recovery phrase vault BARU = 5 kata Inggris acak otomatis
+ * Keputusan terkunci: recovery phrase vault BARU = 12 kata Inggris acak otomatis (v2.5.0, audit #20; dulu 5 kata)
  * (2048 kata, crypto.getRandomValues), tidak bisa diketik/dibuat sendiri.
  * Hash/enkripsi frasa TIDAK berubah dari v1.11.0 (dijaga dataCompat.test.ts);
  * test ini menjaga PEMBANGKITNYA: jumlah kata, sumber acak, kualitas daftar kata,
@@ -34,14 +34,14 @@ describe('WORDLIST — daftar kata recovery', () => {
 });
 
 describe('generateRecoveryPhrase', () => {
-  it('konstanta RECOVERY_WORD_COUNT = 5 (keputusan D4: 55 bit entropi)', () => {
-    expect(RECOVERY_WORD_COUNT).toBe(5);
+  it('konstanta RECOVERY_WORD_COUNT = 12 (v2.5.0, audit #20: 132 bit; keputusan D4 lama = 5 kata/55 bit)', () => {
+    expect(RECOVERY_WORD_COUNT).toBe(12);
   });
 
-  it('bawaan menghasilkan 5 kata dipisah SATU spasi; semua kata ada di WORDLIST', () => {
+  it('bawaan menghasilkan 12 kata dipisah SATU spasi; semua kata ada di WORDLIST', () => {
     const frasa = generateRecoveryPhrase();
     const kata = frasa.split(' ');
-    expect(kata).toHaveLength(5);
+    expect(kata).toHaveLength(12);
     expect(frasa).not.toMatch(/\s{2,}|^\s|\s$/);
     for (const k of kata) expect(WORDLIST).toContain(k);
   });
@@ -62,7 +62,7 @@ describe('generateRecoveryPhrase', () => {
     const rnd = vi.spyOn(Math, 'random');
     const crypt = mockRandom([0, 2048, 2049, 65535, 1]);
 
-    const frasa = generateRecoveryPhrase();
+    const frasa = generateRecoveryPhrase(5);
 
     expect(crypt).toHaveBeenCalledTimes(1);
     expect(rnd).not.toHaveBeenCalled();

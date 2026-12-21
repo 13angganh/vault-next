@@ -46,3 +46,28 @@ describe('next.config.js headers() (temuan #9)', () => {
     expect(toMap(sw!.headers)['Cache-Control']).toContain('must-revalidate');
   });
 });
+
+describe('header keamanan v2.5.0 (audit v2.4.0 #31)', () => {
+  it('CSP tanpa Google Fonts; Permissions-Policy & COOP identik di next.config.js dan vercel.json', async () => {
+    const rules: { source: string; headers: H[] }[] = await config.headers();
+    const next = toMap(rules.find((r) => r.source === '/:path*')!.headers);
+    const v = toMap(vercel.headers.find((r: any) => r.source === '/(.*)').headers);
+    expect(next['Content-Security-Policy']).not.toMatch(/googleapis|gstatic/);
+    expect(next['Content-Security-Policy']).toContain("worker-src 'self'");
+    expect(next['Permissions-Policy']).toContain('camera=()');
+    expect(next['Cross-Origin-Opener-Policy']).toBe('same-origin');
+    for (const k of ['Permissions-Policy', 'Cross-Origin-Opener-Policy', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy']) {
+      expect(next[k]).toBe(v[k]);
+    }
+  });
+
+  it('sw-register.js tidak di-cache (logika pembaruan atas persetujuan, #17)', async () => {
+    const rules: { source: string; headers: H[] }[] = await config.headers();
+    expect(toMap(rules.find((r) => r.source === '/sw-register.js')!.headers)['Cache-Control']).toContain('must-revalidate');
+  });
+
+  it('ID build tersedia untuk ditampilkan di Pengaturan', () => {
+    expect(typeof config.env.NEXT_PUBLIC_BUILD_ID).toBe('string');
+    expect(config.env.NEXT_PUBLIC_BUILD_ID.length).toBeGreaterThan(0);
+  });
+});

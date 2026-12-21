@@ -1161,6 +1161,7 @@
 .health-pill--gold  { background:var(--gold-dim);          color:var(--gold);   border:1px solid var(--gold-border); }
 .health-pill--muted { background:var(--bg-s3);             color:var(--muted2); border:1px solid var(--border); }
 .health-perfect { display:flex; align-items:center; gap:var(--space-2); font-size:var(--text-sm); color:var(--teal); font-weight:600; }
+.health-device { display:flex; flex-direction:column; gap:1px; border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; margin-bottom:var(--space-3); } /* v2.5.0 (audit #19) */
 .health-issues { display:flex; flex-direction:column; gap:1px; border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; }
 .health-issue { display:flex; align-items:center; gap:var(--space-2); padding:var(--space-2) var(--space-3); background:var(--bg-s2); }
 .health-issue+.health-issue { border-top:1px solid var(--border); }

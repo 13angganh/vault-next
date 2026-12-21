@@ -11,13 +11,16 @@
 
 import { encrypt, decrypt, decryptLegacy } from '@/lib/crypto';
 import { clearPinLength } from '@/lib/pinLength';
-import { purgeLegacySessionSecrets, clearBioSessionMemory, rememberForBiometric } from '@/lib/bioSession';
+import {
+  purgeLegacySessionSecrets, clearBioSessionMemory, rememberForBiometric, QUICK_UNLOCK_MAX_AGE_MS,
+} from '@/lib/bioSession';
 import { removePrfBlob } from '@/lib/bioPrf';
 import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
+import { masterPasswordProblem } from '@/lib/masterPasswordPolicy';
 import {
   lsGet, lsSet, lsRemove, lsGetJson, lsSetJson,
   saveVaultData, loadVaultData, hasVaultData, clearAllVaultData,
-  LS_KEY, LS_META, LS_PIN, LS_BACKUP, LS_NETWORKS, LS_BKPDATA, LS_PIN_SKIPPED,
+  LS_KEY, LS_META, LS_PIN, LS_BACKUP, LS_CATS, LS_NETWORKS, LS_BKPDATA, LS_PIN_SKIPPED,
 } from '@/lib/storage';
 import type {
   VaultEntry, VaultMeta, CustomCategory, CategoryFieldDef, CryptoNetworkOption,
@@ -177,7 +180,13 @@ export async function saveVault(
  * terkunci otomatis selama halaman yang sama masih terbuka.
  */
 const PIN_PREF_MARKER = JSON.stringify({ session: true });
-let pinSession: { encMaster: string } | null = null;
+let pinSession: { encMaster: string; createdAt: number } | null = null;
+
+/** v2.5.0 (audit #26): PIN sesi kedaluwarsa QUICK_UNLOCK_MAX_AGE_MS setelah dibuat (lihat lib/bioSession.ts). */
+function livePinSession(now = Date.now()): { encMaster: string; createdAt: number } | null {
+  if (pinSession && now - pinSession.createdAt >= QUICK_UNLOCK_MAX_AGE_MS) pinSession = null;
+  return pinSession;
+}
 
 /** Pesan galat saat PIN dipakai tetapi belum dibuat di sesi ini. LockScreen mencocokkan potongan "PIN belum aktif". */
 export const PIN_NOT_ACTIVE_MESSAGE =
@@ -190,7 +199,7 @@ export const PIN_NOT_ACTIVE_MESSAGE =
 export async function setupPin(pin: string, masterPw: string): Promise<void> {
   const encMaster = await encrypt(masterPw, pin);
   lsSet(LS_PIN, PIN_PREF_MARKER);   // bisa melempar (kuota) → sesi PIN belum terpasang
-  pinSession = { encMaster };
+  pinSession = { encMaster, createdAt: Date.now() };
 }
 
 /**
@@ -200,9 +209,10 @@ export async function setupPin(pin: string, masterPw: string): Promise<void> {
  * (PBKDF2 + tag GCM) — tidak ada hash PIN di mana pun.
  */
 export async function verifyPinAndGetMaster(pin: string): Promise<string> {
-  if (!pinSession) throw new Error(PIN_NOT_ACTIVE_MESSAGE);
+  const session = livePinSession();
+  if (!session) throw new Error(PIN_NOT_ACTIVE_MESSAGE);
   try {
-    return await decrypt(pinSession.encMaster, pin);
+    return await decrypt(session.encMaster, pin);
   } catch {
     throw new Error('PIN salah');
   }
@@ -220,7 +230,17 @@ export async function verifyPin(pin: string): Promise<boolean> {
 
 /** true bila PIN dapat dipakai SEKARANG (sudah dibuat di sesi/halaman ini). */
 export function hasPinSetup(): boolean {
-  return pinSession !== null;
+  return livePinSession() !== null;
+}
+
+/**
+ * v2.5.0 (audit #26): "Kunci penuh" — buang SEMUA sesi buka-cepat di memori (PIN sesi + sesi sidik jari) sehingga vault
+ * hanya bisa dibuka lagi dengan master password, frasa pemulihan, atau sidik jari permanen (PRF). Penanda preferensi PIN
+ * dipertahankan (pengguna ditawari membuat PIN lagi setelah login). Pemanggil menyusul dengan store.lock().
+ */
+export function endQuickUnlockSessions(): void {
+  pinSession = null;
+  clearBioSessionMemory();
 }
 
 /** true bila pengguna pernah mengaktifkan PIN (penanda tanpa rahasia di storage), walau belum dibuat di sesi ini. */
@@ -315,6 +335,9 @@ export async function changeMasterPassword(opts: ChangeMasterPasswordOptions): P
   const { oldPw, newPw, recoveryPhrase, dropRecovery = false } = opts;
 
   if (newPw.length < MIN_MASTER_PW_LENGTH) throw new Error(`Password baru minimal ${MIN_MASTER_PW_LENGTH} karakter`);
+  // v2.5.0 (audit #21): pertahanan berlapis — aturan yang sama dengan UI.
+  const weak = masterPasswordProblem(newPw);
+  if (weak) throw new Error(weak.replace(/^Password /, 'Password baru '));
   if (newPw === oldPw) throw new Error('Password baru tidak boleh sama dengan password lama');
   if (opts.hint !== undefined && opts.hint.trim() && opts.hint.toLowerCase().includes(newPw.toLowerCase())) {
     throw new Error('Petunjuk tidak boleh memuat password');
@@ -363,6 +386,65 @@ export async function changeMasterPassword(opts: ChangeMasterPasswordOptions): P
   if ((await decrypt(newCipher, newPw)) !== innerJson) throw new Error('Verifikasi hasil enkripsi gagal; tidak ada yang diubah');
 
   // Penulisan atomik (dua kunci): rollback kunci yang sudah tertulis bila ada yang gagal.
+  writeDataAndMetaAtomically(newCipher, newMeta);
+
+  lsRemove(LS_BKPDATA);
+  lsRemove(LS_BACKUP);
+  pinSession = null;               // penanda preferensi PIN (LS_PIN) sengaja dipertahankan
+  removePrfBlob();                 // v2.4.0: blob sidik jari permanen berisi password LAMA → buang; prompt aktivasi muncul lagi
+  clearBioSessionMemory();
+  rememberForBiometric(newPw);
+  return newMeta;
+}
+
+// ─── Buat frasa pemulihan baru (audit v2.4.0 #20, v2.5.0) ─────────────────────
+
+/**
+ * Mengganti frasa pemulihan tanpa mengubah master password dan tanpa membuat vault baru. Cocok untuk pengguna yang lupa
+ * frasa lamanya (atau masih memakai frasa 5 kata) selama master password masih diingat.
+ *
+ * Bukti kepemilikan = master password: harus membuka `vault_data` yang tersimpan. Frasa lama TIDAK diperlukan dan
+ * sesudahnya tidak berlaku lagi. ATOMIK seperti changeMasterPassword: semua kripto selesai di memori lalu diuji buka,
+ * baru dua penulisan sinkron (vault_data + vault_meta) dengan rollback bila salah satunya gagal.
+ *
+ * `newPhrase` dibuat oleh pemanggil (generateRecoveryPhrase) dan sudah diverifikasi pengguna (kuis) sebelum dipanggil.
+ * Mengembalikan meta baru agar pemanggil memperbarui store.
+ */
+export async function regenerateRecoveryPhrase(masterPw: string, newPhrase: string): Promise<VaultMeta> {
+  const canonical = normalizeRecoveryPhrase(newPhrase);
+  if (canonical.split(' ').length < 12) throw new Error('Frasa pemulihan baru minimal 12 kata');
+
+  const oldCipher = loadVaultData();
+  if (!oldCipher) throw new Error('Vault belum dibuat');
+  let plain: string;
+  try {
+    plain = await decrypt(oldCipher, masterPw);
+  } catch {
+    throw new Error('Master password salah');
+  }
+  const data = JSON.parse(plain) as VaultBackupPayload;
+  const storedMeta = lsGetJson<VaultMeta | null>(LS_META, null);
+
+  const encMasterBySeed = await encrypt(masterPw, canonical);
+  if ((await decrypt(encMasterBySeed, canonical)) !== masterPw) {
+    throw new Error('Verifikasi frasa baru gagal; tidak ada yang diubah');
+  }
+  const newMeta: VaultMeta = {
+    hint:            storedMeta?.hint ?? data.meta?.hint ?? '',
+    recoveryHash:    '',
+    recovery:        '',
+    encMasterBySeed,
+  };
+  const innerJson = JSON.stringify({ ...data, meta: newMeta });
+  const newCipher = await encrypt(innerJson, masterPw);
+  if ((await decrypt(newCipher, masterPw)) !== innerJson) throw new Error('Verifikasi hasil enkripsi gagal; tidak ada yang diubah');
+
+  writeDataAndMetaAtomically(newCipher, newMeta);
+  return newMeta;
+}
+
+/** Dua penulisan (vault_data, vault_meta) dengan rollback ke nilai semula bila salah satunya gagal. */
+function writeDataAndMetaAtomically(newCipher: string, newMeta: VaultMeta): void {
   const prevData = lsGet(LS_KEY);
   const prevMeta = lsGet(LS_META);
   let wroteData = false;
@@ -380,14 +462,6 @@ export async function changeMasterPassword(opts: ChangeMasterPasswordOptions): P
     }
     throw err;
   }
-
-  lsRemove(LS_BKPDATA);
-  lsRemove(LS_BACKUP);
-  pinSession = null;               // penanda preferensi PIN (LS_PIN) sengaja dipertahankan
-  removePrfBlob();                 // v2.4.0: blob sidik jari permanen berisi password LAMA → buang; prompt aktivasi muncul lagi
-  clearBioSessionMemory();
-  rememberForBiometric(newPw);
-  return newMeta;
 }
 
 // ─── Hapus semua data (temuan #15, v2.3.5) ────────────────────────────────────
@@ -413,6 +487,11 @@ export function wipeAllVaultData(): void {
 
 // ─── Backup Export ────────────────────────────────────────────────────────────
 
+export interface ExportBackupOptions {
+  /** Sertakan petunjuk master password di amplop berkas (tidak terenkripsi). Default: tidak. */
+  includeHint?: boolean;
+}
+
 export async function exportBackup(
   masterPw: string,
   vault: VaultEntry[],
@@ -426,6 +505,8 @@ export async function exportBackup(
   defaultCatFieldOverrides: Record<string, CategoryFieldDef[]> = {},
   // v1.10.3: sama seperti saveVault — lihat catatan lengkap di sana.
   customNetworks: CryptoNetworkOption[] = [],
+  // v2.5.0 (audit #25): opsi amplop berkas backup.
+  opts: ExportBackupOptions = {},
 ): Promise<VaultBackup> {
   const inner: VaultBackupPayload = {
     vault, meta, customCats, lockedIds, recycleBin, lockedCatIds, defaultCatFieldOverrides,
@@ -435,14 +516,18 @@ export async function exportBackup(
 
   const backup: VaultBackup = {
     format:     'vault2',
-    hint:       meta.hint,
+    // v2.5.0 (audit #25): amplop berkas TIDAK terenkripsi dan berkas backup jauh lebih mudah berpindah tangan daripada
+    // penyimpanan browser → petunjuk hanya disertakan bila diminta. Kunci tetap ada (string kosong) agar bentuk amplop
+    // sama dengan v1 (Kontrak 3). Petunjuk tetap ada di dalam payload terenkripsi.
+    hint:       opts.includeHint ? meta.hint : '',
     data,
     count:      vault.length,
     exportedAt: new Date().toISOString(),
   };
 
   lsSet(LS_BACKUP, String(Date.now()));
-  lsSet(LS_BKPDATA, JSON.stringify(backup));
+  // v2.5.0 (audit #30): salinan backup TIDAK lagi ditulis ke `vault_bkp_data` — tidak pernah dibaca, berisi ciphertext usang
+  // (termasuk entri yang sudah dihapus) dan memakan kuota dua kali lipat. Sisa lama dibuang oleh scrubLegacySecrets().
 
   return backup;
 }
@@ -491,6 +576,48 @@ export async function importBackup(
   };
 }
 
+// ─── Metadata polos warisan (audit v2.4.0 #25, v2.5.0) ─────────────────────────
+
+/**
+ * Versi ≤ 2.4.0 menyimpan kategori kustom (`vault_cats`) dan jaringan crypto kustom (`vault_networks`) TANPA enkripsi
+ * di samping payload terenkripsi — membocorkan "orang ini punya wallet X" kepada siapa pun yang menyalin penyimpanan.
+ * Dipanggil sekali setelah vault terbuka: item yang hanya ada di salinan polos (mis. dibuat saat simpan otomatis mati)
+ * digabung ke payload, payload disimpan, BARU salinan polos dihapus. Bila penyimpanan gagal, salinan polos dibiarkan
+ * agar tidak ada yang hilang (dicoba lagi pada unlock berikutnya). Tidak pernah melempar.
+ *
+ * Mengembalikan payload yang sudah digabung (atau payload asli bila tidak ada yang perlu digabung).
+ */
+export async function migrateLegacyPlaintextMetadata(masterPw: string, payload: UnlockPayload): Promise<UnlockPayload> {
+  const rawCats = lsGet(LS_CATS);
+  const rawNets = lsGet(LS_NETWORKS);
+  if (rawCats === null && rawNets === null) return payload;
+
+  const legacyCats = lsGetJson<CustomCategory[]>(LS_CATS, []);
+  const legacyNets = lsGetJson<CryptoNetworkOption[]>(LS_NETWORKS, []);
+  const catIds = new Set(payload.customCats.map((c) => c.id));
+  const netIds = new Set(payload.customNetworks.map((n) => n.id));
+  const extraCats = Array.isArray(legacyCats) ? legacyCats.filter((c) => c && typeof c.id === 'string' && !catIds.has(c.id)) : [];
+  const extraNets = Array.isArray(legacyNets) ? legacyNets.filter((n) => n && typeof n.id === 'string' && !netIds.has(n.id)) : [];
+
+  let merged = payload;
+  if (extraCats.length || extraNets.length) {
+    merged = {
+      ...payload,
+      customCats: [...payload.customCats, ...extraCats],
+      customNetworks: [...payload.customNetworks, ...extraNets],
+    };
+    try {
+      await saveVault(masterPw, merged.vault, merged.recycleBin, merged.meta, merged.customCats, merged.lockedIds,
+        merged.lockedCatIds, merged.defaultCatFieldOverrides, merged.customNetworks);
+    } catch {
+      return merged; // salinan polos dipertahankan; coba lagi nanti
+    }
+  }
+  lsRemove(LS_CATS);
+  lsRemove(LS_NETWORKS);
+  return merged;
+}
+
 // ─── Pembersihan rahasia warisan (v2.3.1) ─────────────────────────────────────
 
 /**
@@ -510,6 +637,9 @@ export function scrubLegacySecrets(): void {
     const rawPin = lsGet(LS_PIN);
     if (rawPin !== null && rawPin !== PIN_PREF_MARKER) lsSet(LS_PIN, PIN_PREF_MARKER);
   } catch { /* kuota — biarkan apa adanya */ }
+
+  // v2.5.0 (audit #30): salinan backup usang yang ditulis versi lama (tidak pernah dibaca).
+  lsRemove(LS_BKPDATA);
 
   try {
     const meta = lsGetJson<VaultMeta | null>(LS_META, null);

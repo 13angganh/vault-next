@@ -7,11 +7,13 @@
 import { create } from 'zustand';
 import type { VaultEntry, VaultMeta, CustomCategory, CategoryFieldDef, CryptoNetworkOption } from '@/lib/types';
 import {
-  lsGet, lsSet, lsRemove, lsGetNum, lsSetNum, lsGetBool, lsSetBool, lsGetJson, lsSetJson,
-  LS_AUTOLOCK, LS_AUTOSAVE, LS_BKPIVL, LS_CATS, LS_NETWORKS, LS_BIO_ENABLED, LS_BIO_CRED_ID,
+  lsGet, lsSet, lsRemove, lsGetNum, lsSetNum, lsGetBool, lsSetBool,
+  LS_AUTOLOCK, LS_AUTOSAVE, LS_BKPIVL, LS_BIO_ENABLED, LS_BIO_CRED_ID,
   LS_PIN_ATTEMPTS, LS_PIN_LOCKED_UNTIL,
 } from '@/lib/storage';
 import { purgeLegacySessionSecrets } from '@/lib/bioSession';
+import { clearReauth } from '@/lib/reauth';
+import { normalizeAutoLockMinutes } from '@/lib/constants';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -139,7 +141,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   isUnlocked:      false,
   masterPw:        '',
-  autoLockMinutes: lsGetNum(LS_AUTOLOCK, 5),
+  // v2.5.0 (audit #18): nilai lama "Nonaktif" (0) atau di luar opsi dinormalkan (tanpa menulis ulang storage di sini).
+  autoLockMinutes: normalizeAutoLockMinutes(lsGetNum(LS_AUTOLOCK, 5)),
   lastActivityAt:  Date.now(),
 
   vault:           [],
@@ -148,8 +151,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   lockedIds:       [],
   lockedCatIds:    [],
   defaultCatFieldOverrides: {},
-  customCats:      lsGetJson<CustomCategory[]>(LS_CATS, []),
-  customNetworks:  lsGetJson<CryptoNetworkOption[]>(LS_NETWORKS, []),
+  // v2.5.0 (audit v2.4.0 #25): kategori & jaringan kustom TIDAK lagi dibaca/ditulis polos di localStorage
+  // (`vault_cats`/`vault_networks` membocorkan "pemilik wallet X"). Sumbernya hanya payload terenkripsi, dimuat saat unlock;
+  // sisa data lama dipindahkan ke vault sekali saat unlock (migrateLegacyPlaintextMetadata, lib/vaultService.ts).
+  customCats:      [],
+  customNetworks:  [],
 
   currentFilter:   'all',
   sortBy:          'default',
@@ -194,6 +200,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   lock: () => {
     // v2.3.1: pastikan tidak ada sisa master password di storage (versi lama menulisnya dan tidak pernah menghapus)
     purgeLegacySessionSecrets();
+    clearReauth(); // v2.5.0 (audit #18): verifikasi ulang tidak berlaku melewati lock
     set({
       isUnlocked: false,
       masterPw: '',
@@ -202,6 +209,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       vaultMeta: null,
       lockedIds: [],
       lockedCatIds: [],
+      customCats: [],      // v2.5.0 (#25): metadata vault ikut dibersihkan saat terkunci
+      customNetworks: [],
       defaultCatFieldOverrides: {},
       expandedIds: [],
       selectedIds: [],
@@ -258,83 +267,17 @@ export const useAppStore = create<AppState>((set, get) => ({
   loadDefaultCatFieldOverrides: (all) => set({ defaultCatFieldOverrides: all }),
 
   // ── Actions: Categories ────────────────────────────────────────────────────
-  // v1.7.0: ketiga action ini melempar lewat ke pemanggil kalau localStorage
-  // gagal (mis. kuota penuh) -- itu memang perilaku yang benar (lsSetJson
-  // throw sejak v1.6.0, CategoryManager.tsx sudah menangkapnya sendiri untuk
-  // rollback+toast). Yang diperbaiki di sini murni robustness: state memori
-  // sebenarnya SUDAH aman tanpa perubahan (set() hanya tercapai setelah
-  // lsSetJson sukses, urutan yang sudah benar sejak awal) -- tapi kalau
-  // action ini dipanggil dari tempat lain di masa depan tanpa try/catch
-  // pembungkus seperti di CategoryManager, exception akan tetap uncaught
-  // dan berpotensi crash UI. try/catch di sini sekadar logging diagnostik
-  // sebelum re-throw -- perilaku pemanggil tidak berubah, hanya jejaknya.
+  // v2.5.0 (audit v2.4.0 #25): hanya state memori. Dulu juga ditulis polos ke localStorage (`vault_cats`/`vault_networks`);
+  // kini satu-satunya tempat persisten adalah payload terenkripsi lewat saveVault (pemanggil sudah melakukannya:
+  // CategoryManager, EntryForm saat entri disimpan, BackupModal, app/page.tsx saat unlock).
 
-  setCustomCats: (cats) => {
-    try {
-      lsSetJson(LS_CATS, cats);
-      set({ customCats: cats });
-    } catch (err) {
-      console.error('[Vault] setCustomCats gagal simpan ke localStorage:', err);
-      throw err;
-    }
-  },
+  setCustomCats: (cats) => set({ customCats: cats }),
+  addCustomCat: (cat) => set({ customCats: [...get().customCats, cat] }),
+  removeCustomCat: (id) => set({ customCats: get().customCats.filter((c) => c.id !== id) }),
 
-  addCustomCat: (cat) => {
-    const next = [...get().customCats, cat];
-    try {
-      lsSetJson(LS_CATS, next);
-      set({ customCats: next });
-    } catch (err) {
-      console.error('[Vault] addCustomCat gagal simpan ke localStorage:', err);
-      throw err;
-    }
-  },
-
-  removeCustomCat: (id) => {
-    const next = get().customCats.filter((c) => c.id !== id);
-    try {
-      lsSetJson(LS_CATS, next);
-      set({ customCats: next });
-    } catch (err) {
-      console.error('[Vault] removeCustomCat gagal simpan ke localStorage:', err);
-      throw err;
-    }
-  },
-
-  // v1.10.3: 3 action ini paralel PERSIS dengan setCustomCats/
-  // addCustomCat/removeCustomCat di atas — try/catch + re-throw yang
-  // sama, alasan yang sama (lihat komentar di atas setCustomCats).
-  setCustomNetworks: (nets) => {
-    try {
-      lsSetJson(LS_NETWORKS, nets);
-      set({ customNetworks: nets });
-    } catch (err) {
-      console.error('[Vault] setCustomNetworks gagal simpan ke localStorage:', err);
-      throw err;
-    }
-  },
-
-  addCustomNetwork: (net) => {
-    const next = [...get().customNetworks, net];
-    try {
-      lsSetJson(LS_NETWORKS, next);
-      set({ customNetworks: next });
-    } catch (err) {
-      console.error('[Vault] addCustomNetwork gagal simpan ke localStorage:', err);
-      throw err;
-    }
-  },
-
-  removeCustomNetwork: (id) => {
-    const next = get().customNetworks.filter((n) => n.id !== id);
-    try {
-      lsSetJson(LS_NETWORKS, next);
-      set({ customNetworks: next });
-    } catch (err) {
-      console.error('[Vault] removeCustomNetwork gagal simpan ke localStorage:', err);
-      throw err;
-    }
-  },
+  setCustomNetworks: (nets) => set({ customNetworks: nets }),
+  addCustomNetwork: (net) => set({ customNetworks: [...get().customNetworks, net] }),
+  removeCustomNetwork: (id) => set({ customNetworks: get().customNetworks.filter((n) => n.id !== id) }),
 
   // ── Actions: UI ────────────────────────────────────────────────────────────
 
@@ -395,8 +338,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   // ── Actions: Settings ──────────────────────────────────────────────────────
 
   setAutoLockMinutes: (m) => {
-    lsSetNum(LS_AUTOLOCK, m);
-    set({ autoLockMinutes: m });
+    const v = normalizeAutoLockMinutes(m);
+    lsSetNum(LS_AUTOLOCK, v);
+    set({ autoLockMinutes: v });
   },
   setBackupIntervalHrs: (h) => {
     lsSetNum(LS_BKPIVL, h);

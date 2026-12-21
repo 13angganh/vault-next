@@ -33,6 +33,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import { EntryForm } from '../EntryForm';
 import { useAppStore } from '@/lib/store/appStore';
 import { DEFAULT_CATEGORIES } from '@/lib/types';
+import { clearReauth } from '@/lib/reauth';
 
 /**
  * Tombol pemilih kategori v2 = satu-satunya tombol ber-aria-haspopup="dialog"
@@ -1272,5 +1273,43 @@ describe('EntryForm — input kata seed (temuan #11)', () => {
     expect(input.getAttribute('autocapitalize')).toBe('off');
     expect(input.getAttribute('spellcheck')).toBe('false');
     expect(input.getAttribute('autocomplete')).toBe('off');
+  });
+});
+
+/** Audit v2.4.0 #24 + #18 (v2.5.0): kata seed tersamar, membuka seed tersimpan wajib verifikasi ulang, pemeriksaan BIP-39. */
+describe('EntryForm — seed tersamar & BIP-39 (v2.5.0)', () => {
+  beforeEach(() => { clearReauth(); useAppStore.setState({ masterPw: 'pw-master-uji-1', pinAttempts: 0, pinLockedUntil: 0 }); });
+  const ENTRY_SEED = {
+    id: 's1', cat: 'crypto', name: 'Dompet', ts: 1, seedPhrase: [...Array(11).fill('abandon'), 'about'],
+  } as unknown as import('@/lib/types').VaultEntry;
+
+  it('entri baru: kolom kata bertipe password; tombol mata menampilkan tanpa verifikasi (belum ada seed tersimpan)', () => {
+    render(<EntryForm onClose={() => {}} onSaved={() => {}} />);
+    pilihKategori('Crypto');
+    expect(screen.getByLabelText('Kata seed 1')).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Tampilkan kata seed' }));
+    expect(screen.getByLabelText('Kata seed 1')).toHaveAttribute('type', 'text');
+    expect(screen.queryByText('Verifikasi ulang')).toBeNull();
+  });
+
+  it('edit entri dengan seed tersimpan: menampilkan kata / mode Teks wajib verifikasi ulang', async () => {
+    render(<EntryForm entry={ENTRY_SEED} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByLabelText('Kata seed 1')).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Teks' }));
+    expect(await screen.findByText('Tampilkan seed phrase')).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/kata1 kata2/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Master password'), { target: { value: 'pw-master-uji-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjutkan' }));
+    await waitFor(() => expect(screen.getByPlaceholderText(/kata1 kata2/)).toBeInTheDocument());
+  });
+
+  it('BIP-39: seed valid → konfirmasi; kata salah → peringatan posisi; checksum salah → peringatan', async () => {
+    render(<EntryForm entry={ENTRY_SEED} onClose={() => {}} onSaved={() => {}} />);
+    expect(await screen.findByText(/valid menurut BIP-39/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Kata seed 3'), { target: { value: 'abandn' } });
+    expect(await screen.findByText(/Kata ke-3 tidak ada di daftar BIP-39/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Kata seed 3'), { target: { value: 'abandon' } });
+    fireEvent.change(screen.getByLabelText('Kata seed 12'), { target: { value: 'abandon' } });
+    expect(await screen.findByText(/Checksum BIP-39 tidak cocok/)).toBeInTheDocument();
   });
 });

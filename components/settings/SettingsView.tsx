@@ -10,7 +10,7 @@
 import { useState, useCallback } from 'react';
 import {
   ArrowLeft, ChevronRight, Cloud, Fingerprint, HeartPulse, LayoutGrid, Moon, Sun, Timer, Save, Bell,
-  ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet, LockKeyhole, DatabaseZap,
+  ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet, LockKeyhole, DatabaseZap, ScrollText, Lock,
 } from 'lucide-react';
 import { lsGet, LS_BIO_CRED_ID } from '@/lib/storage';
 import { hasPrfBlob } from '@/lib/bioPrf';
@@ -20,9 +20,10 @@ import { DEFAULT_CATEGORIES }  from '@/lib/types';
 import { useTheme }            from '@/components/providers/ThemeProvider';
 import { useNavMode, type NavMode } from '@/lib/navMode';
 import { useInstallPrompt }   from '@/lib/hooks/useInstallPrompt';
-import { hasPinSetup }         from '@/lib/vaultService';
+import { hasPinSetup, endQuickUnlockSessions } from '@/lib/vaultService';
 import { PINSettingsPanel }    from '@/components/settings/PINSettingsPanel';
 import { ChangeMasterPasswordPanel } from '@/components/settings/ChangeMasterPasswordPanel';
+import { RecoveryPhrasePanel } from '@/components/settings/RecoveryPhrasePanel';
 import { WipeDataPanel }    from '@/components/settings/WipeDataPanel';
 import { CategoryManager }     from '@/components/settings/CategoryManager';
 import { BackupModal }         from '@/components/settings/BackupModal';
@@ -36,7 +37,7 @@ import { PanelSheet }          from '@/components/ui/PanelSheet';
 
 interface SettingsViewProps { onClose?: () => void }
 type Tone = 'gold' | 'teal' | 'blue' | 'red' | 'violet';
-type Sheet = null | 'theme' | 'nav' | 'lock' | 'backupInt' | 'pin' | 'changePw' | 'wipe' | 'health' | 'attribution' | 'csv';
+type Sheet = null | 'theme' | 'nav' | 'lock' | 'backupInt' | 'pin' | 'changePw' | 'recovery' | 'wipe' | 'health' | 'attribution' | 'csv';
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -157,6 +158,8 @@ export function SettingsView({ onClose }: SettingsViewProps) {
           <Group title="Keamanan">
             <Row icon={<Timer size={18} />} tone="gold" label="Kunci otomatis" value={lockLbl} onClick={() => setSheet('lock')} />
             <Row icon={<LockKeyhole size={18} />} tone="gold" label="Ubah master password" onClick={() => setSheet('changePw')} />
+            {/* v2.5.0 (audit #20): frasa 12 kata baru tanpa vault baru — juga untuk yang lupa frasa lamanya */}
+            <Row icon={<ScrollText size={18} />} tone="gold" label="Frasa pemulihan" desc="Buat frasa 12 kata baru" onClick={() => setSheet('recovery')} />
             <Row icon={<KeyRound size={18} />} tone="teal" label="PIN" value={pinOn ? 'Aktif' : 'Belum diatur'} onClick={() => setSheet('pin')} />
             {isWebAuthnSupported && (hasBioCredential ? (
               <>
@@ -168,6 +171,9 @@ export function SettingsView({ onClose }: SettingsViewProps) {
             ) : (
               <Row icon={<Fingerprint size={18} />} tone="teal" label="Sidik jari" value="Belum didaftarkan" onClick={() => { if (masterPw) setShowBioModal(true); }} />
             ))}
+            {/* v2.5.0 (audit #26): kunci + buang sesi PIN/sidik jari di memori (mis. sebelum meninggalkan laptop) */}
+            <Row icon={<Lock size={18} />} tone="red" label="Kunci penuh sekarang" desc="Buang sesi PIN & sidik jari; masuk lagi dengan master password"
+              onClick={() => { endQuickUnlockSessions(); useAppStore.getState().lock(); }} />
             <Row icon={<HeartPulse size={18} />} tone="red" label="Kesehatan password" value={`${vault.length} entri`} onClick={() => setSheet('health')} />
           </Group>
 
@@ -187,7 +193,8 @@ export function SettingsView({ onClose }: SettingsViewProps) {
             <Row icon={<Scale size={18} />} tone="violet" label="Atribusi & lisensi" onClick={() => setSheet('attribution')} />
           </Group>
 
-          <p className="st-foot">{APP_NAME} v{APP_VERSION}</p>
+          {/* v2.5.0 (audit #17): ID build — pembaruan yang tidak diharapkan terlihat di sini */}
+          <p className="st-foot">{APP_NAME} v{APP_VERSION} · build {process.env.NEXT_PUBLIC_BUILD_ID || 'lokal'}</p>
         </div>
       </div>
 
@@ -202,6 +209,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
 
       {sheet === 'pin' && <PanelSheet title="PIN" icon={<KeyRound size={18} />} onClose={closeSheet}><PINSettingsPanel /></PanelSheet>}
       {sheet === 'changePw' && <PanelSheet title="Ubah master password" icon={<LockKeyhole size={18} />} onClose={closeSheet}><ChangeMasterPasswordPanel onDone={closeSheet} /></PanelSheet>}
+      {sheet === 'recovery' && <PanelSheet title="Frasa pemulihan" icon={<ScrollText size={18} />} onClose={closeSheet}><RecoveryPhrasePanel onDone={closeSheet} /></PanelSheet>}
       {sheet === 'wipe' && <PanelSheet title="Hapus semua data" icon={<DatabaseZap size={18} />} onClose={closeSheet}><WipeDataPanel /></PanelSheet>}
       {sheet === 'health' && <PanelSheet title="Kesehatan password" icon={<HeartPulse size={18} />} onClose={closeSheet}><HealthCheckPanel /></PanelSheet>}
       {sheet === 'csv' && <PanelSheet title="Impor dari CSV" icon={<FileSpreadsheet size={18} />} onClose={closeSheet}><CsvImportPanel /></PanelSheet>}

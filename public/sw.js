@@ -1,7 +1,14 @@
 /**
  * Vault Next — Service Worker
- * Cache-first untuk assets statis, network-first untuk navigasi
- * Auto update: saat ada versi baru, notif muncul lalu reload
+ * Cache-first untuk assets statis DAN navigasi (v2.5.0).
+ *
+ * v2.5.0 (audit v2.4.0 #17): PEMBARUAN ATAS PERSETUJUAN PENGGUNA. Dulu navigasi network-first + skipWaiting otomatis:
+ * setiap kali aplikasi dibuka saat online, JavaScript terbaru dari server langsung dijalankan. Build/deploy yang disusupi
+ * berarti kode jahat berjalan di samping vault yang terbuka pada pembukaan berikutnya. Kini:
+ *  - halaman disajikan dari cache versi yang terpasang (network hanya bila belum ada di cache, mis. kunjungan pertama);
+ *  - SW versi baru menunggu (TIDAK skipWaiting sendiri); aplikasi menampilkan "Versi baru tersedia" dan baru beralih
+ *    setelah pengguna menekan Perbarui (pesan SKIP_WAITING);
+ *  - versi SW yang menunggu bisa ditanyakan (pesan GET_VERSION) agar pengguna tahu versi apa yang akan dipasang.
  *
  * Cache versioning: CACHE_VER disinkronkan OTOMATIS dari APP_VERSION
  * (lib/constants.ts) lewat scripts/generate-sw-version.ts, dijalankan
@@ -10,7 +17,7 @@
  * berikutnya. Untuk sinkronkan manual di luar build: npm run sw-version
  */
 
-const CACHE_VER   = 'v2.4.0'; // Auto-sync dari APP_VERSION -- JANGAN edit manual, jalankan: npm run sw-version
+const CACHE_VER   = 'v2.5.0'; // Auto-sync dari APP_VERSION -- JANGAN edit manual, jalankan: npm run sw-version
 const CACHE_NAME  = `vault-next-${CACHE_VER}`;
 const STATIC_ASSETS = [
   '/',
@@ -48,8 +55,8 @@ self.addEventListener('install', (event) => {
       }
     })
   );
-  // Aktifkan SW baru langsung tanpa tunggu tab lama ditutup
-  self.skipWaiting();
+  // v2.5.0 (#17): TIDAK skipWaiting di sini. SW pertama (belum ada yang aktif) tetap langsung aktif; SW pengganti menunggu
+  // persetujuan pengguna (pesan SKIP_WAITING dari aplikasi).
 });
 
 // Activate: hapus cache lama
@@ -93,26 +100,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigasi: network-first dengan fallback cache
+  // Navigasi: cache-first (v2.5.0, #17) — halaman versi terpasang; network hanya bila belum ada di cache.
+  // Aplikasi satu halaman: '/' yang di-precache dipakai untuk navigasi apa pun di origin ini.
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
+      caches.match(request)
+        .then((cached) => cached || caches.match('/'))
+        .then((cached) => cached || fetch(request).then((response) => {
           if (response.ok) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
           }
           return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
+        }))
     );
     return;
   }
 });
 
-// Message: handle skipWaiting dari app
+// Message: skipWaiting HANYA atas permintaan aplikasi (pengguna menekan Perbarui); GET_VERSION untuk banner pembaruan.
 self.addEventListener('message', (event) => {
   if (event.data === 'skipWaiting' || event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
+  }
+  if (event.data?.type === 'GET_VERSION' && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ version: CACHE_VER });
   }
 });

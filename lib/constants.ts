@@ -59,10 +59,18 @@ export const APP_TAGLINE = 'Pengelola kata sandi offline';
  * disimpan) di kunci lama `vault_bio_sess` (blob v2); tanpa dukungan PRF perilaku v2.3.5 (sesi di memori) tetap. PIN tidak berubah. Skema
  * VaultEntry, kripto (lib/crypto.ts), daftar kunci penyimpanan, dan format backup .vault TIDAK berubah.
  *
+ * 2.5.0 = MINOR (keamanan, seluruh temuan AUDIT-v2.4.0.md #17–#33): frasa pemulihan 12 kata + "Frasa pemulihan" di Pengaturan (frasa
+ * baru tanpa vault baru) + kuis verifikasi; verifikasi ulang untuk tampil/salin seed, ekspor, entri terkunci (dengan batas percobaan);
+ * auto-lock maks 1 jam; umur sesi PIN/sidik jari 12 jam + "Kunci penuh"; kebijakan master password; input seed tersamar + cek BIP-39;
+ * kategori/jaringan kustom hanya di vault terenkripsi (migrasi otomatis); penyimpanan permanen + peringatan iOS; pembaruan aplikasi
+ * atas persetujuan (sw.js cache-first, tanpa skipWaiting otomatis) + ID build; CSP/Permissions-Policy/COOP; tanpa terjemahan halaman;
+ * pelindung privasi saat ke latar. Format kripto (lib/crypto.ts), daftar kunci penyimpanan, dan format backup .vault TIDAK berubah;
+ * frasa 5 kata lama tetap memulihkan.
+ *
  * ZIP rilis diberi nama: aurum-vault-v{APP_VERSION}.zip (folder akar di dalam zip
  * tetap vault-next-main/ karena nama repo GitHub tetap vault-next).
  */
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.5.0';
 
 /** v2.3.3: panjang minimum master password (vault baru dan, sejak v2.3.5, saat mengubah master password). */
 export const MIN_MASTER_PW_LENGTH = 12;
@@ -75,13 +83,27 @@ export const AUTO_LOCK_DEFAULT_MIN = 5;
  * Jangan gunakan AUTO_LOCK_DEFAULT_MS untuk ini — unit berbeda.
  */
 export const AUTOLOCK_OPTIONS_MIN = [
-  { label: 'Nonaktif',  value: 0  },
+  // v2.5.0 (audit v2.4.0 #18): opsi "Nonaktif" dihapus — vault berisi seed phrase yang tidak pernah terkunci membuat
+  // siapa pun yang memegang perangkat bisa mengambil semuanya. Batas terlama 1 jam.
   { label: '1 menit',   value: 1  },
   { label: '5 menit',   value: 5  },
   { label: '10 menit',  value: 10 },
   { label: '30 menit',  value: 30 },
   { label: '1 jam',     value: 60 },
 ] as const;
+
+/** Batas terlama auto-lock (menit). */
+export const AUTOLOCK_MAX_MIN = 60;
+
+/**
+ * Nilai auto-lock yang sah. Nilai lama "Nonaktif" (0), negatif, atau di atas batas → 1 jam (paling dekat dengan maksud
+ * pengguna yang dulu mematikannya); nilai lain di antara opsi dibulatkan ke opsi terdekat di atasnya.
+ */
+export function normalizeAutoLockMinutes(m: number): number {
+  if (!Number.isFinite(m) || m <= 0 || m > AUTOLOCK_MAX_MIN) return AUTOLOCK_MAX_MIN;
+  const opt = AUTOLOCK_OPTIONS_MIN.find((o) => o.value >= m);
+  return opt ? opt.value : AUTOLOCK_MAX_MIN;
+}
 
 /** @deprecated Gunakan AUTOLOCK_OPTIONS_MIN. AUTO_LOCK_OPTIONS memakai ms (berbeda unit dari store). */
 export const AUTO_LOCK_DEFAULT_MS = 5 * 60 * 1000; // 5 menit dalam ms

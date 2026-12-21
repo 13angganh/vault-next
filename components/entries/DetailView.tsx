@@ -22,6 +22,7 @@ import { saveVault }          from '@/lib/vaultService';
 import { copyToClipboard }   from '@/lib/clipboard';
 import { EntryIcon }          from '@/components/entries/EntryIcon';
 import { ConfirmDialog }      from '@/components/ui/primitives';
+import { useSeedGuard }       from '@/components/entries/useSeedGuard';
 import { DEFAULT_CATEGORIES } from '@/lib/types';
 import type { VaultEntry }    from '@/lib/types';
 
@@ -143,6 +144,8 @@ export function DetailView({ entry, onClose, onEdit, onCopy }: DetailViewProps) 
     if (!text) return;
     copyToClipboard(text, { sensitive }).then(() => onCopy(text, label)).catch(() => {});
   };
+  // v2.5.0 (audit #18, #29): tampilkan seed = verifikasi ulang; salin seed = peringatan riwayat clipboard.
+  const { toggleSeed, copySeed, seedGuardElements } = useSeedGuard(entry.id, seedShow, copy);
 
   const handleFav = async () => {
     const updated = store.vault.map((e) =>
@@ -227,8 +230,8 @@ export function DetailView({ entry, onClose, onEdit, onCopy }: DetailViewProps) 
           <SeedSection
             seedPhrase={entry.seedPhrase}
             seedShow={seedShow}
-            onToggleVisible={() => store.toggleSeedVisible(entry.id)}
-            onCopy={copy}
+            onToggleVisible={toggleSeed}
+            onCopy={copySeed}
           />
           <FieldRow label="URL" value={entry.url} onCopy={copy} />
           <FieldRow label="Catatan" value={entry.note} onCopy={copy} />
@@ -301,6 +304,8 @@ export function DetailView({ entry, onClose, onEdit, onCopy }: DetailViewProps) 
         </div>
       </div>
     </div>
+
+    {seedGuardElements}
 
     {/* ── Confirm: Hapus Entri ── */}
     <ConfirmDialog

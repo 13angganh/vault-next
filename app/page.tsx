@@ -5,9 +5,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { LoadingScreen } from '@/components/common/LoadingScreen';
 import { LockScreen }    from '@/components/lock/LockScreen';
 import { AppShell }      from '@/components/shell/AppShell';
+import { UpdateBanner }  from '@/components/common/UpdateBanner';
 import { useAppStore }   from '@/lib/store/appStore';
 import { rememberForBiometric } from '@/lib/bioSession';
-import { scrubLegacySecrets } from '@/lib/vaultService';
+import { scrubLegacySecrets, migrateLegacyPlaintextMetadata } from '@/lib/vaultService';
+import { requestPersistentStorage } from '@/lib/storagePersistence';
 import { DUR, EASE }     from '@/lib/animation';
 import type { UnlockPayload } from '@/lib/vaultService';
 
@@ -45,6 +47,15 @@ export default function Page() {
 
   const handleUnlocked = (payload: UnlockPayload, masterPw: string) => {
     const store = useAppStore.getState();
+    // v2.5.0 (audit #25): pindahkan kategori/jaringan kustom polos dari versi lama ke dalam vault terenkripsi, lalu hapus
+    // salinan polosnya. Berjalan di latar; item tambahan (bila ada) masuk ke store begitu tersimpan.
+    void migrateLegacyPlaintextMetadata(masterPw, payload).then((merged) => {
+      if (merged === payload) return;
+      const st = useAppStore.getState();
+      if (!st.isUnlocked) return;
+      st.setCustomCats(merged.customCats);
+      st.setCustomNetworks(merged.customNetworks);
+    }).catch(() => {});
     store.unlock(masterPw);
     store.setVault(payload.vault);
     store.setRecycleBin(payload.recycleBin);
@@ -65,6 +76,8 @@ export default function Page() {
     // v2.3.1: dulu master password ditulis ke sessionStorage di sini (polos, tidak dihapus saat lock). Kini hanya
     // memori, dan hanya bila sidik jari terdaftar (lib/bioSession.ts).
     rememberForBiometric(masterPw);
+    // v2.5.0 (audit #19): minta penyimpanan permanen agar browser tidak menghapus vault saat ruang sempit.
+    void requestPersistentStorage();
   };
 
   // Sebelum hydration: render div kosong transparan untuk cegah flash konten
@@ -87,10 +100,13 @@ export default function Page() {
     return <LoadingScreen onComplete={() => setSplashDone(true)} />;
   }
 
-  if (isUnlocked) return <AppShell />;
+  // v2.5.0 (audit #17): banner pembaruan atas persetujuan, di layar kunci maupun di dalam aplikasi.
+  if (isUnlocked) return <><AppShell /><UpdateBanner /></>;
 
   // LockScreen dengan fade-in halus
   return (
+    <>
+    <UpdateBanner />
     <AnimatePresence mode="wait">
       <motion.div
         key="lockscreen"
@@ -102,5 +118,6 @@ export default function Page() {
         <LockScreen onUnlocked={handleUnlocked} />
       </motion.div>
     </AnimatePresence>
+    </>
   );
 }

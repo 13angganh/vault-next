@@ -3,7 +3,7 @@
 **PWA pengelola kata sandi offline** berbasis Next.js (App Router), TypeScript strict, Zustand, dan enkripsi AES-256-GCM.
 Nama lama: Vault Next (repo GitHub tetap `vault-next`).
 
-> **Versi saat ini:** v2.4.0 (sidik jari permanen lewat WebAuthn PRF; sebelumnya: perbaikan keamanan audit v2.3.0, ubah master password, hapus semua data)  
+> **Versi saat ini:** v2.5.0 (perbaikan seluruh temuan audit v2.4.0: frasa pemulihan 12 kata, verifikasi ulang untuk seed & ekspor, pembaruan atas persetujuan; sebelumnya: sidik jari permanen lewat WebAuthn PRF)  
 > **Repo:** https://github.com/13angganh/vault-next  
 > **Deploy:** Vercel (auto-deploy dari GitHub push)  
 > **Riwayat perubahan:** [CHANGELOG.md](CHANGELOG.md)
@@ -116,7 +116,7 @@ lib/
   brand-icons.ts     → Pustaka 210 logo brand (data path SVG) + header sumber/lisensi
   attribution.ts     → Sumber/lisensi per logo untuk layar Atribusi (statis, dikunci test)
   navMode.ts         → Gaya navigasi (bottom/sidebar)    pinLength.ts → Panjang PIN (4/6)
-  recoveryPhrase.ts  → Generator 5 kata acak            wordlist.ts  → 2048 kata Inggris
+  recoveryPhrase.ts  → Generator 12 kata acak            wordlist.ts  → 2048 kata Inggris
   crypto.ts          → AES-256-GCM, PBKDF2 (BEKU)       storage.ts   → localStorage (BEKU)
   types.ts           → Tipe data (BEKU)
   vaultService.ts    → CRUD vault (enkripsi/dekripsi/backup/export/import)
@@ -167,8 +167,8 @@ Setiap folder fitur punya `__tests__/` di sebelahnya.
 | `vault_bio_sess` | **v2.4.0: bukan lagi DEPRECATED.** Kunci lama yang dipakai ulang (tanpa kunci baru) untuk **blob "sidik jari permanen" v2**: JSON `{"v":2,"salt","iv","ct","cred"}` — master password yang dienkripsi AES-256-GCM dengan kunci turunan rahasia WebAuthn PRF (rahasia itu tidak pernah disimpan). Hanya ada bila perangkat mendukung PRF dan pengguna mengaktifkannya. **Beda dengan format lama (≤ v2.3.0):** dulu isinya master password yang hanya di-XOR dengan `vault_bio_cred` di sebelahnya (dapat dipulihkan siapa pun yang menyalin penyimpanan). Format lama itu TIDAK pernah dibaca lagi dan dibuang otomatis saat aplikasi dimuat dan saat vault dikunci; hanya blob v2 yang sah yang dipertahankan |
 | ~~`vault_ss_mpw`~~ (**sessionStorage**) | **DEPRECATED sejak v2.3.1, tidak pernah ditulis lagi** — dulu menyimpan master password polos. Sisa data lama selalu dihapus saat aplikasi dimuat dan saat vault dikunci |
 | `vault_theme`, `vault_autolock`, `vault_autosave` | Preferensi |
-| `vault_cats`, `vault_networks` | Kategori dan jaringan kustom |
-| `vault_bkp_ts`, `vault_bkp_data`, `vault_bkp_ivl`, `vault_bkp_dism` | Pengingat dan cache backup |
+| `vault_cats`, `vault_networks` | **Tidak dipakai lagi sejak v2.5.0** (dulu kategori/jaringan kustom tanpa enkripsi). Kini hanya di payload terenkripsi; salinan lama dipindah ke vault lalu dihapus saat unlock |
+| `vault_bkp_ts`, `vault_bkp_data`, `vault_bkp_ivl`, `vault_bkp_dism` | Pengingat backup. `vault_bkp_data` tidak ditulis lagi sejak v2.5.0 (sisa lama dibuang saat aplikasi dimuat) |
 | **`vault_nav_mode`** (baru v2) | `"bottom"` \| `"sidebar"`; bawaan `"bottom"` |
 | ~~`vault_pin_len`~~ (v2.0.0, **tidak dipakai lagi sejak v2.1.0**) | PIN kini selalu 6 digit; sisa kunci diabaikan dan dibersihkan saat PIN dibuat/diganti/dihapus |
 
@@ -183,9 +183,9 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 |---|---|
 | PIN 6 digit (hanya sesi, sejak v2.3.2) | Login cepat selama aplikasi terbuka (kunci otomatis/manual tetap bisa dibuka dengan PIN), masuk otomatis di digit ke-6; lockout setelah salah berulang. **Tidak disimpan di disk**: setelah aplikasi ditutup/dimuat ulang masuk dengan Master Password, lalu aplikasi menawarkan membuat PIN lagi. PIN lama dari versi sebelumnya dibuang saat aplikasi dimuat |
 | Master Password | Fallback login jika PIN tidak tersedia. Vault baru: minimal 12 karakter (sejak v2.3.3) |
-| Recovery Phrase | 5 kata acak otomatis saat membuat vault; vault lama (frasa diketik manual) tetap bisa dipulihkan |
+| Recovery Phrase | 12 kata acak otomatis saat membuat vault (v2.5.0; dulu 5) + kuis 3 kata. Vault lama: Pengaturan → **Frasa pemulihan** membuat frasa 12 kata baru dengan master password saja (tanpa vault baru, tanpa frasa lama). Frasa 5 kata lama tetap memulihkan sampai diganti |
 | Biometrik (WebAuthn) | Fingerprint / Face ID via platform authenticator. **Sejak v2.4.0 "sidik jari permanen"** di perangkat yang mendukung WebAuthn PRF: setelah aplikasi ditutup lalu dibuka lagi cukup satu sentuhan sidik jari (tanpa mengetik master password/frasa); pengguna lama ditawari mengaktifkannya sekali per halaman setelah login. Tanpa dukungan PRF perilaku v2.3.1–v2.3.5 tetap: aktif selama aplikasi terbuka, lalu masuk dulu dengan master password. Master password dan frasa pemulihan tetap cadangan login. Status di Pengaturan: "Aktif permanen" / "Aktif selama sesi". PIN tidak berubah (hanya sesi) |
-| Auto-lock | Timer kunci otomatis (pilihan durasi di Pengaturan) |
+| Auto-lock | Timer kunci otomatis 1 menit – 1 jam (sejak v2.5.0 tidak bisa dimatikan). "Kunci penuh sekarang" juga membuang sesi PIN/sidik jari |
 | Lock per-entri | Entri dikunci individual dengan PIN |
 | Kategori | Pemilih kategori lewat sheet vertikal; kategori kustom (ikon + warna) |
 | Logo brand | 210 logo asli dengan pencarian; atribusi di Pengaturan > Tentang |
@@ -204,12 +204,11 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
 
 - **Enkripsi data:** AES-256-GCM; kunci diturunkan dari master password dengan PBKDF2 dua lapis (SHA-256 600k
   + SHA-512 100k), salt acak per enkripsi. Semua di perangkat; tidak ada server.
-- **Recovery phrase = 5 kata dari 2048 = 55 bit entropi** (5 × log₂ 2048 = 55; ≈ 3,6 × 10¹⁶ kemungkinan).
-  Keputusan desain (D4): panjang 5 kata dipertahankan. Frasa HANYA dipakai untuk `encMasterBySeed` (master
-  password dienkripsi dengan frasa, di `vault_meta`). **Sejak v2.3.1 tidak ada lagi hash frasa** (`recoveryHash`
-  kosong): sebelumnya SHA-256 polos tanpa salt di localStorage memungkinkan tebakan frasa pada kecepatan hash biasa
-  (orde hari per GPU), kini setiap tebakan wajib melewati PBKDF2 (~700 ribu iterasi; estimasi kasar orde ratusan
-  ribu tahun-GPU untuk 2⁵⁵ kemungkinan). Data lama dibersihkan otomatis saat aplikasi dimuat; frasa lama tetap berlaku.
+- **Recovery phrase = 12 kata dari 2048 = 132 bit entropi (v2.5.0).** Dulu 5 kata (55 bit, keputusan D4). Blob `encMasterBySeed`
+  (master password dienkripsi dengan frasa) tersimpan polos di `vault_meta`, jadi penyalin penyimpanan cukup menebak **yang paling
+  lemah** di antara master password dan frasa; 55 bit tidak ikut naik walau master password kuat. 12 kata menyamai dompet BIP-39.
+  Frasa 5 kata lama tetap memulihkan sampai diganti lewat Pengaturan → Frasa pemulihan (cukup master password). **Sejak v2.3.1 tidak
+  ada lagi hash frasa** (`recoveryHash` kosong): setiap tebakan wajib melewati PBKDF2 (~700 ribu iterasi).
 - **Master password tidak pernah ditulis ke penyimpanan (v2.3.1).** Versi ≤ 2.3.0 menyimpannya di sessionStorage
   (polos, tidak dihapus saat kunci) dan, bila sidik jari didaftarkan, di localStorage `vault_bio_sess` hanya di-XOR dengan
   `vault_bio_cred` yang tersimpan persis di sebelahnya — siapa pun yang membaca penyimpanan browser mendapat kunci
@@ -237,7 +236,19 @@ Menambah kunci penyimpanan baru memerlukan keputusan eksplisit.
   di disk, itu bukan lagi jalan masuk. Catatan: PIN di memori diturunkan lewat PBKDF2 dari PIN yang diketik; malware yang membaca
   memori proses halaman yang sedang terbuka di luar jangkauan.
 - **Mitigasi bagi pengguna:** jaga perangkat (enkripsi disk, kunci layar, tanpa malware), pakai master password
-  panjang dan unik, simpan frasa 5 kata di tempat aman terpisah dari perangkat, jangan difoto atau dibagikan.
+  panjang dan unik, simpan frasa 12 kata di kertas, di tempat aman terpisah dari perangkat, jangan difoto atau dibagikan.
+- **Audit v2.4.0 (v2.5.0, `AUDIT-v2.4.0.md` #17–#33):** pembaruan aplikasi atas persetujuan (service worker cache-first, tanpa
+  `skipWaiting` otomatis; banner "Versi baru tersedia" + ID build di Pengaturan); verifikasi ulang (master password/PIN/sidik jari,
+  berlaku 60 dtk) untuk menampilkan/menyalin seed, membuka kata seed di form, ekspor backup/PDF lengkap/teks sinkron, dan membuka entri
+  terkunci — dengan batas 5 percobaan bersama layar kunci; auto-lock tidak bisa dimatikan (maks 1 jam); `navigator.storage.persist()`
+  + peringatan tab Safari iOS + pengingat backup bila belum pernah; frasa pemulihan 12 kata + kuis; kebijakan master password (tolak
+  kata umum/urutan/kurang beragam); master password tidak ditawarkan ke password manager browser; `translate="no"`; input kata seed
+  tersamar + cek BIP-39 (peringatan); kategori/jaringan kustom hanya di vault terenkripsi (salinan polos lama dipindah lalu dihapus
+  saat unlock); petunjuk password tidak lagi ikut amplop berkas `.vault` kecuali dipilih; sesi PIN/sidik jari maks 12 jam + "Kunci
+  penuh"; meta vault dipertahankan saat impor; `vault_bkp_data` tidak ditulis lagi; halaman dikaburkan saat ke latar belakang;
+  CSP tanpa Google Fonts + `Permissions-Policy` + `Cross-Origin-Opener-Policy`. **Sisa risiko yang diketahui:** `script-src
+  'unsafe-inline'` (#9); KDF tetap PBKDF2 (Argon2id butuh dependensi WASM baru — ditunda); 2FA GitHub/Vercel dan proteksi deploy
+  diatur pemilik proyek; passkey yang tersinkron ke akun cloud (residentKey tetap `preferred`).
 - **Temuan tinggi #4–#7 (v2.3.3):** "Vault baru" pada perangkat yang sudah berisi vault wajib konfirmasi ketik HAPUS; salin dari
   `DetailView` dan generator password kini dibersihkan otomatis; ekspor PDF lengkap wajib konfirmasi dan tersedia opsi tanpa field
   rahasia (PDF tetap TIDAK terenkripsi: `pdf-lib` tak mendukungnya — hapus berkas setelah dipakai); vault BARU wajib master

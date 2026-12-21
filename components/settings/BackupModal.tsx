@@ -17,6 +17,7 @@ import { getFieldsForCat }   from '@/components/entries/EntryForm';
 import { APP_VERSION }       from '@/lib/constants';
 import { Button, ErrorState, ConfirmDialog }  from '@/components/ui/primitives';
 import { useFocusTrap }       from '@/lib/hooks/useFocusTrap';
+import { useReauth }          from '@/components/lock/ReauthDialog';
 
 type Tab = 'export' | 'import' | 'sync';
 
@@ -27,6 +28,8 @@ interface BackupModalProps {
 export function BackupModal({ onClose }: BackupModalProps) {
   const store      = useAppStore();
   const [tab, setTab] = useState<Tab>('export');
+  // v2.5.0 (audit #18): unduh backup, teks sinkron, dan PDF lengkap wajib verifikasi ulang (berlaku 60 dtk).
+  const { requireReauth, reauthDialog } = useReauth();
 
   // ── Backup (Export) ───────────────────────────────────────────────────────────
   const [exporting,    setExporting]    = useState(false);
@@ -36,6 +39,8 @@ export function BackupModal({ onClose }: BackupModalProps) {
   const [confirmPdf,   setConfirmPdf]   = useState(false);
   const [exportDone,  setExportDone]  = useState(false);
   const [exportError, setExportError] = useState('');
+  // v2.5.0 (audit #25): petunjuk password di berkas .vault tidak terenkripsi → hanya bila pengguna memilihnya.
+  const [includeHint, setIncludeHint] = useState(false);
 
   const handleExport = async () => {
     if (!store.masterPw)  { setExportError('Sesi tidak aktif — buka vault dahulu'); return; }
@@ -52,6 +57,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
         store.lockedCatIds,
         store.defaultCatFieldOverrides,
         store.customNetworks,
+        { includeHint },
       );
       const json = JSON.stringify(backup, null, 2);
       const blob = new Blob([json], { type: 'application/json' });
@@ -107,7 +113,8 @@ export function BackupModal({ onClose }: BackupModalProps) {
         excludeSecrets,
       });
       setExportPdfDone(true);
-      lsSet(LS_BACKUP, String(Date.now()));
+      // v2.5.0 (audit #19): PDF TANPA data rahasia bukan backup (seed/password tidak ada di dalamnya) → tidak menandai backup.
+      if (!excludeSecrets) lsSet(LS_BACKUP, String(Date.now()));
       setTimeout(() => setExportPdfDone(false), 3000);
     } catch { /* silent */ } finally { setExportingPdf(false); }
   };
@@ -135,6 +142,10 @@ export function BackupModal({ onClose }: BackupModalProps) {
     // v1.10.3: paralel PERSIS dengan currentCats/finalCats di bawah —
     // daftar jaringan crypto custom ikut proses import/merge yang sama.
     const currentNetworks = store.customNetworks;
+    // v2.5.0 (audit #28): meta (petunjuk + frasa pemulihan) milik vault INI yang dipertahankan, bukan milik backup.
+    // Meta backup membawa encMasterBySeed yang membuka password BACKUP, bukan password vault ini; `vault_meta` di
+    // penyimpanan juga tetap milik vault ini, jadi menyimpan meta backup membuat keduanya tidak sinkron.
+    const currentMeta = store.vaultMeta;
     try {
       const text    = await importFile.text();
       const payload = await importBackup(text, importPw);
@@ -174,7 +185,8 @@ export function BackupModal({ onClose }: BackupModalProps) {
       // Update store
       store.setVault(finalVault);
       store.setRecycleBin(finalBin);
-      store.setVaultMeta(payload.meta);
+      const finalMeta = currentMeta ?? payload.meta;
+      store.setVaultMeta(finalMeta);
       store.setCustomCats(finalCats);
       store.setLockedIds(finalLocked);
       store.setLockedCatIds(finalLockedCat);
@@ -182,7 +194,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
       store.setCustomNetworks(finalNetworks);
 
       // Simpan — pakai snapshot masterPw bukan store (hindari stale closure)
-      await saveVault(currentMasterPw, finalVault, finalBin, payload.meta, finalCats, finalLocked, finalLockedCat, finalFieldOverrides, finalNetworks);
+      await saveVault(currentMasterPw, finalVault, finalBin, finalMeta, finalCats, finalLocked, finalLockedCat, finalFieldOverrides, finalNetworks);
 
       const added = importMode === 'merge'
         ? payload.vault.filter((e) => !currentVault.some((x) => x.id === e.id)).length
@@ -252,19 +264,21 @@ export function BackupModal({ onClose }: BackupModalProps) {
 
   const doSyncReceive = async () => {
     const currentMasterPw = store.masterPw;
+    const currentMeta = store.vaultMeta; // v2.5.0 (audit #28): lihat doImport
     setSyncing(true); setSyncError(''); setSyncResult('');
     try {
       const payload = await importBackup(syncText, syncPw);
+      const finalMeta = currentMeta ?? payload.meta;
       store.setVault(payload.vault);
       store.setRecycleBin(payload.recycleBin);
-      store.setVaultMeta(payload.meta);
+      store.setVaultMeta(finalMeta);
       store.setCustomCats(payload.customCats);
       store.setLockedIds(payload.lockedIds);
       store.setLockedCatIds(payload.lockedCatIds);
       store.loadDefaultCatFieldOverrides(payload.defaultCatFieldOverrides);
       store.setCustomNetworks(payload.customNetworks);
       // Snapshot masterPw untuk hindari stale closure
-      await saveVault(currentMasterPw, payload.vault, payload.recycleBin, payload.meta, payload.customCats, payload.lockedIds, payload.lockedCatIds, payload.defaultCatFieldOverrides, payload.customNetworks);
+      await saveVault(currentMasterPw, payload.vault, payload.recycleBin, finalMeta, payload.customCats, payload.lockedIds, payload.lockedCatIds, payload.defaultCatFieldOverrides, payload.customNetworks);
       setSyncResult(`✅ Sinkron berhasil! ${payload.vault.length} entri dimuat.`);
     } catch (e) {
       setSyncError((e as Error).message);
@@ -336,8 +350,12 @@ export function BackupModal({ onClose }: BackupModalProps) {
                 </p>
               )}
 
+              <label className="form-hint backup-hint-opt" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={includeHint} onChange={(e) => setIncludeHint(e.target.checked)} />
+                Sertakan petunjuk password di berkas (tidak terenkripsi)
+              </label>
               <Button variant="primary" className="backup-action-btn"
-                onClick={handleExport}
+                onClick={() => requireReauth('Unduh backup vault', () => { void handleExport(); })}
                 disabled={exporting || exportingPdf || !store.vaultMeta}
                 loading={exporting}
               >
@@ -465,7 +483,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
               {syncMode === 'send' && (
                 <>
                   {!syncText ? (
-                     <Button variant="primary" className="backup-action-btn" onClick={handleSyncGenerate} disabled={syncing}>
+                     <Button variant="primary" className="backup-action-btn" onClick={() => requireReauth('Buat teks sinkron', () => { void handleSyncGenerate(); })} disabled={syncing}>
                        {syncing
                          ? <><Loader2 size={14} style={{animation:'spin 1s linear infinite'}} /> Membuat…</>
                          : <><ShieldCheck size={14} /> Buat Teks Sinkron</>}
@@ -574,7 +592,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
     <ConfirmDialog
       open={confirmPdf}
       onCancel={() => setConfirmPdf(false)}
-      onConfirm={() => { setConfirmPdf(false); void handleExportPdf(false); }}
+      onConfirm={() => { setConfirmPdf(false); requireReauth('Ekspor PDF lengkap (tidak terenkripsi)', () => { void handleExportPdf(false); }); }}
       title="Ekspor PDF tidak terenkripsi?"
       message="PDF ini memuat SEMUA data dalam teks polos, termasuk password, nomor kartu, CVV, dan seed phrase. Berkas akan masuk ke folder Unduhan dan dapat ikut tersinkron ke cloud. Siapa pun yang memegang berkas ini bisa membaca semuanya. Hapus berkas (dan salinannya di cloud/Sampah) setelah dipakai. Untuk cadangan yang aman, pakai Unduh Backup (.vault)."
       confirmLabel="Ekspor PDF lengkap"
@@ -591,6 +609,7 @@ export function BackupModal({ onClose }: BackupModalProps) {
       confirmLabel="Terapkan"
       variant="danger"
     />
+    {reauthDialog}
     </>
   );
 }

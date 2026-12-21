@@ -19,6 +19,7 @@ import { saveVault }         from '@/lib/vaultService';
 import { EntryIcon }         from '@/components/entries/EntryIcon';
 import { getBrandIconBySlug } from '@/lib/brand-icons';
 import { ConfirmDialog }     from '@/components/ui/primitives';
+import { useSeedGuard }      from '@/components/entries/useSeedGuard';
 import { getFieldsForCat }   from '@/components/entries/EntryForm';
 import { extraEntryRows }    from '@/lib/entryFields';
 import { copyToClipboard }   from '@/lib/clipboard';
@@ -151,7 +152,6 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
   const pwShow     = useAppStore((s) => !!s.pwVisible[entry.id]);
   const seedShow   = useAppStore((s) => !!s.seedVisible[entry.id]);
   const tgPw   = () => useAppStore.getState().togglePwVisible(entry.id);
-  const tgSeed = () => useAppStore.getState().toggleSeedVisible(entry.id);
 
   const [everOpen, setEverOpen] = useState(isExpanded);
   const [ready, setReady]       = useState(false);
@@ -219,6 +219,8 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
       setTimeout(() => setCopiedLabel(null), 1500);
     }).catch(() => { onCopy?.(text, label); });
   };
+  // v2.5.0 (audit #18, #29): tampilkan seed = verifikasi ulang; salin seed = peringatan riwayat clipboard.
+  const { toggleSeed, copySeed, seedGuardElements } = useSeedGuard(entry.id, seedShow, copy);
   const handleQuickCopy = (text: string | undefined, field: 'user' | 'pass') => {
     if (!text || isLocked) return;
     copyToClipboard(text, { sensitive: field === 'pass' }).then(() => {
@@ -248,7 +250,7 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
           <Field label="Network"          value={entry.network} copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="Alamat Wallet"    value={entry.walletAddr} mono copiedLabel={copiedLabel} onCopyField={copy} />
           <Field label="Password Wallet"  value={entry.walletPw} sensitive isVisible={pwShow} onToggleVisible={() => tgPw()} mono copiedLabel={copiedLabel} onCopyField={copy} />
-          <SeedField seedPhrase={entry.seedPhrase} seedShow={seedShow} onToggleVisible={() => tgSeed()} onCopyField={copy} />
+          <SeedField seedPhrase={entry.seedPhrase} seedShow={seedShow} onToggleVisible={toggleSeed} onCopyField={copySeed} />
           <Field label="URL"              value={entry.url} copiedLabel={copiedLabel} onCopyField={copy} />
           {extraFields}
           <Field label="Catatan"          value={entry.note} copiedLabel={copiedLabel} onCopyField={copy} />
@@ -416,6 +418,7 @@ export function EntryCard({ entry, isRecycleBin = false, onEdit, onCopy, onReque
         )}
       </div>
 
+      {seedGuardElements}
       {confirmCfg && (
         <ConfirmDialog
           open

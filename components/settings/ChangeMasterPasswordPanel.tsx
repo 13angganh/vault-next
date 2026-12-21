@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { KeyRound, AlertTriangle, Loader2, CheckCircle2 } from 'lucide-react';
 import { changeMasterPassword } from '@/lib/vaultService';
 import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
+import { masterPasswordProblem } from '@/lib/masterPasswordPolicy';
 import { useAppStore } from '@/lib/store/appStore';
 import { Button } from '@/components/ui/primitives';
 import { PasswordStrengthMeter } from '@/components/ui/PasswordStrengthMeter';
@@ -41,7 +42,9 @@ export function ChangeMasterPasswordPanel({ onDone }: Props = {}) {
   const submit = async () => {
     setError('');
     if (!oldPw) { setError('Masukkan password saat ini'); return; }
-    if (newPw.length < MIN_MASTER_PW_LENGTH) { setError(`Password baru minimal ${MIN_MASTER_PW_LENGTH} karakter`); return; }
+    // v2.5.0 (audit #21): aturan yang sama dengan pembuatan vault.
+    const problem = masterPasswordProblem(newPw);
+    if (problem) { setError(problem.replace(/^Password /, 'Password baru ')); return; }
     if (newPw === oldPw) { setError('Password baru tidak boleh sama dengan password lama'); return; }
     if (newPw !== confirm) { setError('Konfirmasi password tidak cocok'); return; }
     if (hasRecovery && !drop && !phrase.trim()) { setError('Masukkan frasa pemulihan, atau pilih buang pemulihan'); return; }
@@ -92,20 +95,20 @@ export function ChangeMasterPasswordPanel({ onDone }: Props = {}) {
 
       <div className="form-group">
         <label className="form-label" htmlFor="cmp-old">Password saat ini</label>
-        <input id="cmp-old" className="input" type="password" autoComplete="current-password" value={oldPw}
+        <input id="cmp-old" className="input" type="password" autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore value={oldPw}
           onChange={(e) => { setOldPw(e.target.value); setError(''); }} disabled={loading} autoFocus />
       </div>
 
       <div className="form-group">
         <label className="form-label" htmlFor="cmp-new">Password baru (min. {MIN_MASTER_PW_LENGTH} karakter)</label>
-        <input id="cmp-new" className="input" type="password" autoComplete="new-password" value={newPw}
+        <input id="cmp-new" className="input" type="password" autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore value={newPw}
           onChange={(e) => { setNewPw(e.target.value); setError(''); }} disabled={loading} />
         <PasswordStrengthMeter password={newPw} />
       </div>
 
       <div className="form-group">
         <label className="form-label" htmlFor="cmp-confirm">Ulangi password baru</label>
-        <input id="cmp-confirm" className="input" type="password" autoComplete="new-password" value={confirm}
+        <input id="cmp-confirm" className="input" type="password" autoComplete="off" data-1p-ignore data-lpignore="true" data-bwignore value={confirm}
           onChange={(e) => { setConfirm(e.target.value); setError(''); }} disabled={loading} />
       </div>
 
@@ -114,13 +117,14 @@ export function ChangeMasterPasswordPanel({ onDone }: Props = {}) {
           <label className="form-label" htmlFor="cmp-phrase">Frasa pemulihan</label>
           <textarea id="cmp-phrase" className="input mono" rows={3} value={phrase}
             autoCapitalize="off" autoCorrect="off" spellCheck={false}
-            placeholder="Tempel 24 kata frasa pemulihan Anda"
+            placeholder="Ketik frasa pemulihan Anda (5 atau 12 kata)"
             onChange={(e) => { setPhrase(e.target.value); setError(''); }} disabled={loading || drop} />
           <p className="form-hint">Frasa menyimpan password; ia ikut diperbarui agar tetap bisa memulihkan vault ini.</p>
           <label className="form-hint" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" checked={drop} onChange={(e) => { setDrop(e.target.checked); setError(''); }} disabled={loading} />
             Saya tidak punya frasanya — buang pemulihan lewat frasa
           </label>
+          {drop && <p className="form-hint">Setelah itu buat frasa 12 kata baru lewat Pengaturan → Frasa pemulihan.</p>}
         </div>
       )}
 

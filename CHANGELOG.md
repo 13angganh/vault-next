@@ -5,6 +5,76 @@ Mulai v2.0.0 changelog dipisah dari `README.md` (sebelumnya menumpuk 1.400 baris
 
 ---
 
+## v2.5.0 — Perbaikan seluruh temuan audit v2.4.0 (2026-12-21)
+
+**MINOR (keamanan).** Menutup temuan #17–#33 di `AUDIT-v2.4.0.md` (fokus seed phrase & data penting). Format kripto
+(`lib/crypto.ts`), daftar 19 kunci penyimpanan, dan format backup `.vault` TIDAK berubah; frasa pemulihan 5 kata lama tetap
+memulihkan. Tanpa dependensi baru. Berkas beku yang diubah secara sadar (hash Kontrak 1 diperbarui, lihat bawah): `public/sw.js`,
+`next.config.js`, `vercel.json`, `package-lock.json`.
+
+### Tinggi
+- **#17 Pembaruan aplikasi atas persetujuan.** `public/sw.js`: navigasi cache-first (halaman versi terpasang; network hanya bila belum
+  ada di cache) dan TIDAK `skipWaiting` saat install. `public/sw-register.js` tidak lagi mengirim `SKIP_WAITING` otomatis; aplikasi
+  menerima event `vault-sw-waiting` dan menampilkan **banner "Versi baru tersedia (vX.Y.Z)"** (`components/common/UpdateBanner.tsx`,
+  versi ditanyakan ke SW lewat pesan `GET_VERSION`) di layar kunci maupun di dalam aplikasi; baru setelah pengguna menekan
+  **Perbarui** versi baru dijalankan. **ID build** (commit) tampil di kaki Pengaturan (`NEXT_PUBLIC_BUILD_ID` dari `next.config.js`).
+  2FA GitHub/Vercel dan proteksi deploy diatur pemilik proyek.
+- **#18 Verifikasi ulang untuk aksi sensitif** (`lib/reauth.ts`, `components/lock/ReauthDialog.tsx`): master password, PIN sesi,
+  atau sidik jari; berlaku 60 dtk; dihapus saat lock. Wajib untuk: menampilkan seed (kartu & detail), membuka kata seed tersimpan di
+  form Edit, unduh backup `.vault`, teks sinkron, dan PDF lengkap. Percobaan salah memakai penghitung & lockout layar kunci (5× → 5
+  menit) — termasuk modal **Buka Entri** yang dulu tanpa batas. Opsi auto-lock **"Nonaktif" dihapus** (maks 1 jam; nilai lama 0 → 1 jam).
+- **#19 Kehilangan data.** `navigator.storage.persist()` setiap unlock (`lib/storagePersistence.ts`); status penyimpanan permanen,
+  backup terakhir, dan peringatan tab Safari iOS di Kesehatan password; peringatan iOS juga di layar kunci. Pengingat backup tetap muncul
+  (maks sekali sehari) bila vault berisi entri tetapi BELUM PERNAH dibackup, walau pengingat "Nonaktif". PDF tanpa data rahasia tidak lagi
+  dihitung sebagai backup.
+
+### Sedang
+- **#20 Frasa pemulihan 12 kata** (132 bit; dulu 5 kata/55 bit) untuk vault baru. **Pengaturan → Frasa pemulihan**: buat frasa 12 kata
+  baru cukup dengan master password — tanpa vault baru, tanpa frasa lama, isi vault & master password tidak berubah
+  (`regenerateRecoveryPhrase`, atomik). Frasa lama tidak berlaku lagi setelahnya.
+- **#21 Kebijakan master password** (`lib/masterPasswordPolicy.ts`): selain ≥ 12 karakter, tolak kata umum (+ angka/simbol), urutan
+  (abcdef/123456/qwerty), karakter berulang, dan kurang beragam (kecuali frasa sandi ≥ 16 karakter/3 kata atau ≥ 20 karakter). Berlaku
+  untuk vault baru dan ubah master password; vault lama tidak dipaksa.
+- **#22** Kolom master password tidak lagi mengundang password manager browser (`autoComplete="off"` + atribut abaikan 1Password/
+  LastPass/Bitwarden) + catatan di setup.
+- **#23** `<html translate="no">` + `<meta name="google" content="notranslate">`.
+- **#24** Kolom kata seed tersamar (`type="password"` → keyboard incognito) dengan tombol tampilkan; mode Teks dianggap menampilkan.
+  Pemeriksaan **BIP-39** (daftar kata + checksum, `lib/bip39.ts`) sebagai peringatan, tidak memblokir.
+- **#25** Kategori & jaringan kustom hanya di payload terenkripsi: `vault_cats`/`vault_networks` tidak lagi dibaca/ditulis; salinan polos
+  lama digabung ke vault lalu dihapus saat unlock (`migrateLegacyPlaintextMetadata`; dipertahankan bila penyimpanan gagal). Petunjuk
+  password tidak lagi ikut amplop berkas `.vault` kecuali dicentang (kunci `hint` tetap ada, string kosong — Kontrak 3).
+- **#26** Sesi PIN & sidik jari di memori kedaluwarsa 12 jam setelah dibuat (`QUICK_UNLOCK_MAX_AGE_MS`); **Pengaturan → Kunci penuh
+  sekarang** membuang keduanya.
+
+### Rendah
+- **#27** Catatan passkey tersinkron (akun Google/Apple) saat mengaktifkan sidik jari permanen. `residentKey` tetap `preferred`.
+- **#28** Impor/sinkron mempertahankan meta (petunjuk + frasa pemulihan) milik vault yang terbuka.
+- **#29** Kuis 3 kata acak sebelum frasa pemulihan dipakai (setup & frasa baru); menyalin frasa/seed meminta konfirmasi peringatan
+  riwayat clipboard.
+- **#30** `vault_bkp_data` tidak ditulis lagi; sisa lama dibuang saat aplikasi dimuat.
+- **#31** CSP tanpa Google Fonts + `worker-src`/`manifest-src`; `Permissions-Policy` dan `Cross-Origin-Opener-Policy`; `sw-register.js`
+  juga tanpa cache di `next.config.js`.
+- **#32** Halaman dikaburkan seketika saat aplikasi ke latar (kelas `privacy-shield` pada `<html>`) dan password/seed yang tampil
+  disembunyikan; saat jendela kehilangan fokus dikaburkan bila ada rahasia yang tampil.
+- **#33** `npm audit`: 0 kerentanan (produksi dan pengembangan). Dinaikkan di dalam rentang `package.json` yang sudah ada (package.json
+  tidak berubah selain `version`): `semver` 7.8.6/6.3.2, `vitest`/`@vitest/ui` 4.1.12, `vite` 8.4.5, `tsx`, `esbuild`, `@babel/core`,
+  `@typescript-eslint/*`, `brace-expansion`, `minimatch`, `cross-spawn`, `js-yaml`, `undici`, `zod`, `fflate`. `npm audit fix`/`npm update`
+  (npm 10) mogok (`edgesOut`), jadi sebagian di-resolve dengan npm 11.
+
+### Kontrak & tes
+- Kontrak 1: hash `public/sw.js`, `next.config.js`, `vercel.json`, dan baseline `package-lock.json` diganti secara sadar (alasan di atas).
+- Kontrak 3: amplop backup tetap `format, hint, data, count, exportedAt`; `hint` default string kosong.
+- Kontrak 5: frasa vault baru 12 kata (dulu 5); enkripsi `encMasterBySeed` tidak berubah.
+- Tes baru: `auditV250Quick`, `regenerateRecoveryPhrase`, `reauthAndSessions`, `masterPasswordPolicy`, `bip39`,
+  `legacyMetadataMigration`, `ReauthDialog`, `RecoveryPhrasePanel`, `UpdateBanner`, tambahan di `serviceWorker`, `securityHeaders`,
+  `SetupFlow`, `EntryCard`, `EntryForm`, `vaultListUnlock`, `AutoLockManager`, `BackupModalPdf`.
+
+### Tidak dikerjakan (keputusan)
+- Argon2id menggantikan PBKDF2: butuh dependensi WASM baru (bertentangan dengan #17 dan kontrak "tanpa dependensi baru") dan migrasi
+  format kripto; ditunda. `script-src 'unsafe-inline'` tetap sisa risiko yang sudah diterima (#9).
+
+---
+
 ## v2.4.0 — Sidik jari permanen (WebAuthn PRF) (2026-12-15)
 
 **MINOR (fitur).** Sebelumnya sidik jari hanya aktif selama halaman terbuka: master password di memori (`lib/bioSession.ts`) hilang saat

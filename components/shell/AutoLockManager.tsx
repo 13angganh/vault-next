@@ -19,6 +19,9 @@ export const SEED_AUTOHIDE_MS = 30_000;
  */
 export const ACTIVITY_THROTTLE_MS = 1000;
 
+/** v2.5.0 (audit #32): kelas pada <html> yang mengaburkan halaman saat aplikasi ke latar belakang. */
+export const PRIVACY_SHIELD_CLASS = 'privacy-shield';
+
 export function AutoLockManager() {
   const autoLockMinutes = useAppStore((s) => s.autoLockMinutes);
   const lastActivityAt  = useAppStore((s) => s.lastActivityAt);
@@ -27,6 +30,7 @@ export function AutoLockManager() {
   const isUnlocked      = useAppStore((s) => s.isUnlocked);
   const anySeedVisible  = useAppStore((s) => Object.values(s.seedVisible).some(Boolean));
   const hideAllSeeds    = useAppStore((s) => s.hideAllSeeds);
+  const clearAllVisible = useAppStore((s) => s.clearAllVisible);
 
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -86,20 +90,40 @@ export function AutoLockManager() {
       const idleMinutes = (Date.now() - useAppStore.getState().lastActivityAt) / 1000 / 60;
       if (idleMinutes >= autoLockMinutes) lock();
     };
+    // v2.5.0 (audit v2.4.0 #32): web tidak bisa memasang FLAG_SECURE, dan OS mengambil thumbnail "aplikasi terbaru"
+    // saat aplikasi ditinggalkan. Kelas dipasang LANGSUNG ke DOM (tanpa menunggu render React) agar halaman sudah buram
+    // sebelum thumbnail diambil; semua password/seed yang tampil juga disembunyikan.
+    const root = document.documentElement;
+    const anySecretVisible = () => {
+      const st = useAppStore.getState();
+      return Object.values(st.seedVisible).some(Boolean) || Object.values(st.pwVisible).some(Boolean);
+    };
+    const shield = () => root.classList.add(PRIVACY_SHIELD_CLASS);
+    const unshield = () => root.classList.remove(PRIVACY_SHIELD_CLASS);
     const handleVisibilityChange = () => {
-      if (document.hidden) { hideAllSeeds(); return; }
+      if (document.hidden) { shield(); clearAllVisible(); return; }
+      unshield();
       checkIdle();
     };
+    const handleBlur = () => { if (anySecretVisible()) shield(); };
+    const handleFocus = () => { unshield(); checkIdle(); };
+    const handlePageHide = () => { shield(); clearAllVisible(); };
+    const handlePageShow = () => { if (!document.hidden) unshield(); checkIdle(); };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', checkIdle);
-    window.addEventListener('pageshow', checkIdle);
+    window.addEventListener('blur', handleBlur);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', checkIdle);
-      window.removeEventListener('pageshow', checkIdle);
+      window.removeEventListener('blur', handleBlur);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+      unshield();
     };
-  }, [isUnlocked, autoLockMinutes, lock, hideAllSeeds]);
+  }, [isUnlocked, autoLockMinutes, lock, clearAllVisible]);
 
   return null; // invisible
 }

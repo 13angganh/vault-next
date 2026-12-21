@@ -1,7 +1,9 @@
 'use client';
-import { useMemo, useState } from 'react';
-import { Shield, AlertTriangle, Copy, Clock, CheckCircle, ChevronDown } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Shield, AlertTriangle, Copy, Clock, CheckCircle, ChevronDown, HardDrive } from 'lucide-react';
 import { useAppStore }   from '@/lib/store/appStore';
+import { lsGetNum, LS_BACKUP } from '@/lib/storage';
+import { requestPersistentStorage, isIosBrowserTab, IOS_TAB_WARNING, type PersistState } from '@/lib/storagePersistence';
 import { runHealthCheck, scoreColor, scoreLabel } from '@/lib/healthCheck';
 import type { HealthIssue } from '@/lib/healthCheck';
 
@@ -11,6 +13,45 @@ const IMETA: Record<HealthIssue['type'],{icon:React.ReactNode;label:string;color
   no_password:{icon:<Shield size={17}/>,        label:'Tanpa password',   color:'var(--muted)'},
   old:       {icon:<Clock size={17}/>,          label:'Tidak diupdate',   color:'var(--muted)'},
 };
+
+/**
+ * v2.5.0 (audit #19): keselamatan data di perangkat — penyimpanan permanen, backup .vault, dan peringatan tab Safari iOS.
+ * Ditampilkan di atas skor password karena kehilangan vault lebih fatal daripada satu password lemah.
+ */
+export function DeviceSafetyStatus() {
+  const [persist, setPersist] = useState<PersistState | null>(null);
+  useEffect(() => { let on = true; requestPersistentStorage().then((s) => { if (on) setPersist(s); }); return () => { on = false; }; }, []);
+  const lastBackup = lsGetNum(LS_BACKUP, 0);
+  const ios = isIosBrowserTab();
+  const rows: { ok: boolean; text: string }[] = [
+    {
+      ok: persist === 'granted',
+      text: persist === null ? 'Memeriksa penyimpanan permanen…'
+        : persist === 'granted' ? 'Penyimpanan permanen aktif — browser tidak akan menghapus vault saat ruang sempit.'
+        : persist === 'denied' ? 'Penyimpanan permanen ditolak browser — data bisa terhapus saat ruang sempit. Rutin unduh backup .vault.'
+        : 'Browser tidak mendukung penyimpanan permanen — rutin unduh backup .vault.',
+    },
+    {
+      ok: lastBackup > 0,
+      text: lastBackup > 0
+        ? `Backup .vault terakhir: ${new Date(lastBackup).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}.`
+        : 'Belum pernah mengunduh backup .vault. Bila perangkat hilang atau data terhapus, isi vault ikut hilang.',
+    },
+  ];
+  if (ios) rows.push({ ok: false, text: IOS_TAB_WARNING });
+  return (
+    <div className="health-device" aria-label="Keselamatan data di perangkat">
+      {rows.map((r, i) => (
+        <div key={i} className="health-issue">
+          <span className="health-issue__icon" style={{ color: r.ok ? 'var(--teal)' : 'var(--gold)' }}>
+            {r.ok ? <CheckCircle size={17} /> : i === 0 ? <HardDrive size={17} /> : <AlertTriangle size={17} />}
+          </span>
+          <div className="health-issue__info"><span className="health-issue__detail">{r.text}</span></div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // Jumlah masalah yang tampil sebelum daftar dipangkas & tombol "+N lainnya" muncul.
 const VISIBLE_ISSUES_LIMIT = 6;
@@ -22,11 +63,12 @@ export function HealthCheckPanel() {
   // onClick/state apa pun -- klik tidak melakukan apa-apa. State expanded
   // ini yang membuat daftar benar-benar bisa dibuka/ditutup.
   const [expanded, setExpanded] = useState(false);
-  if (!vault.length) return <div className="health-empty"><Shield size={28}/><p>Belum ada entri</p></div>;
+  if (!vault.length) return <><DeviceSafetyStatus/><div className="health-empty"><Shield size={28}/><p>Belum ada entri</p></div></>;
   const {score,totalScanned,duplicateGroups,weakCount,noPassCount,oldCount}=report;
   const col=scoreColor(score), lab=scoreLabel(score);
   return (
     <div className="health-panel">
+      <DeviceSafetyStatus/>
       <div className="health-score">
         <div className="health-score__ring">
           <svg viewBox="0 0 44 44" className="health-score__svg">
