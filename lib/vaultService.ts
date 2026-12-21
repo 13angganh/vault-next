@@ -363,6 +363,65 @@ export async function changeMasterPassword(opts: ChangeMasterPasswordOptions): P
   if ((await decrypt(newCipher, newPw)) !== innerJson) throw new Error('Verifikasi hasil enkripsi gagal; tidak ada yang diubah');
 
   // Penulisan atomik (dua kunci): rollback kunci yang sudah tertulis bila ada yang gagal.
+  writeDataAndMetaAtomically(newCipher, newMeta);
+
+  lsRemove(LS_BKPDATA);
+  lsRemove(LS_BACKUP);
+  pinSession = null;               // penanda preferensi PIN (LS_PIN) sengaja dipertahankan
+  removePrfBlob();                 // v2.4.0: blob sidik jari permanen berisi password LAMA → buang; prompt aktivasi muncul lagi
+  clearBioSessionMemory();
+  rememberForBiometric(newPw);
+  return newMeta;
+}
+
+// ─── Buat frasa pemulihan baru (audit v2.4.0 #20, v2.5.0) ─────────────────────
+
+/**
+ * Mengganti frasa pemulihan tanpa mengubah master password dan tanpa membuat vault baru. Cocok untuk pengguna yang lupa
+ * frasa lamanya (atau masih memakai frasa 5 kata) selama master password masih diingat.
+ *
+ * Bukti kepemilikan = master password: harus membuka `vault_data` yang tersimpan. Frasa lama TIDAK diperlukan dan
+ * sesudahnya tidak berlaku lagi. ATOMIK seperti changeMasterPassword: semua kripto selesai di memori lalu diuji buka,
+ * baru dua penulisan sinkron (vault_data + vault_meta) dengan rollback bila salah satunya gagal.
+ *
+ * `newPhrase` dibuat oleh pemanggil (generateRecoveryPhrase) dan sudah diverifikasi pengguna (kuis) sebelum dipanggil.
+ * Mengembalikan meta baru agar pemanggil memperbarui store.
+ */
+export async function regenerateRecoveryPhrase(masterPw: string, newPhrase: string): Promise<VaultMeta> {
+  const canonical = normalizeRecoveryPhrase(newPhrase);
+  if (canonical.split(' ').length < 12) throw new Error('Frasa pemulihan baru minimal 12 kata');
+
+  const oldCipher = loadVaultData();
+  if (!oldCipher) throw new Error('Vault belum dibuat');
+  let plain: string;
+  try {
+    plain = await decrypt(oldCipher, masterPw);
+  } catch {
+    throw new Error('Master password salah');
+  }
+  const data = JSON.parse(plain) as VaultBackupPayload;
+  const storedMeta = lsGetJson<VaultMeta | null>(LS_META, null);
+
+  const encMasterBySeed = await encrypt(masterPw, canonical);
+  if ((await decrypt(encMasterBySeed, canonical)) !== masterPw) {
+    throw new Error('Verifikasi frasa baru gagal; tidak ada yang diubah');
+  }
+  const newMeta: VaultMeta = {
+    hint:            storedMeta?.hint ?? data.meta?.hint ?? '',
+    recoveryHash:    '',
+    recovery:        '',
+    encMasterBySeed,
+  };
+  const innerJson = JSON.stringify({ ...data, meta: newMeta });
+  const newCipher = await encrypt(innerJson, masterPw);
+  if ((await decrypt(newCipher, masterPw)) !== innerJson) throw new Error('Verifikasi hasil enkripsi gagal; tidak ada yang diubah');
+
+  writeDataAndMetaAtomically(newCipher, newMeta);
+  return newMeta;
+}
+
+/** Dua penulisan (vault_data, vault_meta) dengan rollback ke nilai semula bila salah satunya gagal. */
+function writeDataAndMetaAtomically(newCipher: string, newMeta: VaultMeta): void {
   const prevData = lsGet(LS_KEY);
   const prevMeta = lsGet(LS_META);
   let wroteData = false;
@@ -380,14 +439,6 @@ export async function changeMasterPassword(opts: ChangeMasterPasswordOptions): P
     }
     throw err;
   }
-
-  lsRemove(LS_BKPDATA);
-  lsRemove(LS_BACKUP);
-  pinSession = null;               // penanda preferensi PIN (LS_PIN) sengaja dipertahankan
-  removePrfBlob();                 // v2.4.0: blob sidik jari permanen berisi password LAMA → buang; prompt aktivasi muncul lagi
-  clearBioSessionMemory();
-  rememberForBiometric(newPw);
-  return newMeta;
 }
 
 // ─── Hapus semua data (temuan #15, v2.3.5) ────────────────────────────────────

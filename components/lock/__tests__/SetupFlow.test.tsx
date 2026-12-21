@@ -2,8 +2,9 @@
  * components/lock/__tests__/SetupFlow.test.tsx — Aurum Vault v2.0.0 (Tahap 4)
  *
  * Pembuatan vault 4 langkah: Master Password → Petunjuk (opsional) → Recovery Phrase → Selesai.
- * Keputusan terkunci yang dijaga: recovery phrase = 5 kata Inggris acak OTOMATIS, WAJIB dicentang
- * "sudah dicatat", TIDAK bisa diketik/dibuat sendiri; frasa yang tampil = frasa yang dikirim ke
+ * Keputusan terkunci yang dijaga: recovery phrase = 12 kata Inggris acak OTOMATIS (v2.5.0, audit #20; dulu 5), WAJIB
+ * dicentang "sudah dicatat" DAN lolos kuis 3 kata acak (v2.5.0, audit #29), TIDAK bisa diketik/dibuat sendiri; frasa
+ * yang tampil = frasa yang dikirim ke
  * onComplete (jika berbeda, pengguna tidak akan pernah bisa memulihkan vault-nya).
  * Hash/enkripsi frasa TIDAK diuji di sini (tetap tanggung jawab dataCompat.test.ts).
  */
@@ -30,11 +31,21 @@ function keRecovery(pw = 'rahasia-uji-12', hint = '') {
   if (hint) fireEvent.change(screen.getByPlaceholderText(/Contoh: nama hewan/), { target: { value: hint } });
   lanjut();
 }
-/** Maju sampai langkah Selesai (langkah 4), mencentang konfirmasi catatan. */
+/** Isi kuis 3 kata (v2.5.0) dengan kata yang benar dari `frasa`, lalu tekan tombol kuis. */
+function lulusKuis(frasa: string[], label = 'Lanjut') {
+  for (const input of screen.getAllByRole('textbox', { name: /Kata ke-\d+/ })) {
+    const n = Number((input.getAttribute('aria-label') ?? '').replace(/\D+/g, ''));
+    fireEvent.change(input, { target: { value: frasa[n - 1] } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: label }));
+}
+/** Maju sampai langkah Selesai (langkah 4): centang konfirmasi catatan, lalu lulus kuis. */
 function keSelesai(pw = 'rahasia-uji-12', hint = '') {
   keRecovery(pw, hint);
+  const frasa = kata();
   fireEvent.click(screen.getByRole('checkbox'));
   lanjut();
+  lulusKuis(frasa);
 }
 
 afterEach(() => { vi.restoreAllMocks(); });
@@ -128,14 +139,15 @@ describe('SetupFlow — langkah 2: Petunjuk (opsional)', () => {
   });
 });
 
-describe('SetupFlow — langkah 3: Recovery Phrase 5 kata otomatis', () => {
-  it('menampilkan tepat 5 kata bernomor 1–5, semuanya dari daftar 2048 kata', () => {
+describe('SetupFlow — langkah 3: Recovery Phrase 12 kata otomatis (v2.5.0)', () => {
+  it('menampilkan tepat 12 kata bernomor 1–12, semuanya dari daftar 2048 kata', () => {
     render(<SetupFlow onComplete={async () => {}} />);
     keRecovery();
     const daftar = kata();
-    expect(daftar).toHaveLength(5);
+    expect(daftar).toHaveLength(12);
     for (const k of daftar) expect(WORDLIST).toContain(k);
-    expect(screen.getAllByRole('listitem').map((li) => li.querySelector('.rp-word__num')?.textContent)).toEqual(['1', '2', '3', '4', '5']);
+    expect(screen.getAllByRole('listitem').map((li) => li.querySelector('.rp-word__num')?.textContent))
+      .toEqual(Array.from({ length: 12 }, (_, i) => String(i + 1)));
   });
 
   it('tidak ada kolom teks: frasa tidak bisa diketik/dibuat sendiri', () => {
@@ -144,11 +156,11 @@ describe('SetupFlow — langkah 3: Recovery Phrase 5 kata otomatis', () => {
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
   });
 
-  it('"Lanjut" nonaktif sampai kotak "Saya sudah mencatat 5 kata ini" dicentang; centang dilepas → nonaktif lagi', () => {
+  it('"Lanjut" nonaktif sampai kotak "Saya sudah mencatat 12 kata ini" dicentang; centang dilepas → nonaktif lagi', () => {
     render(<SetupFlow onComplete={async () => {}} />);
     keRecovery();
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('checkbox', { name: /Saya sudah mencatat 5 kata ini/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Saya sudah mencatat 12 kata ini/ }));
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeEnabled();
     fireEvent.click(screen.getByRole('checkbox'));
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
@@ -176,14 +188,26 @@ describe('SetupFlow — langkah 3: Recovery Phrase 5 kata otomatis', () => {
     expect(kata().join(' ')).toBe(awal);
   });
 
-  it('"Salin" menulis kelima kata (dipisah spasi) ke clipboard dan menampilkan "Tersalin"', async () => {
+  it('"Salin" baru menyalin setelah peringatan riwayat clipboard dikonfirmasi (v2.5.0, #29); batal = tidak menyalin', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    render(<SetupFlow onComplete={async () => {}} />);
+    keRecovery();
+    fireEvent.click(screen.getByRole('button', { name: /^Salin$/ }));
+    expect(await screen.findByText(/riwayat clipboard/)).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole('alertdialog')).getAllByRole('button', { name: 'Batal' }).at(-1) as HTMLElement);
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('"Salin" (setelah konfirmasi) menulis kedua belas kata (dipisah spasi) ke clipboard dan menampilkan "Tersalin"', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(<SetupFlow onComplete={async () => {}} />);
     keRecovery();
     const frasa = kata().join(' ');
 
-    fireEvent.click(screen.getByRole('button', { name: /Salin/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Salin$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Tetap salin' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(frasa));
     await waitFor(() => expect(screen.getByRole('button', { name: /Tersalin/ })).toBeInTheDocument());
   });
@@ -194,9 +218,11 @@ describe('SetupFlow — langkah 3: Recovery Phrase 5 kata otomatis', () => {
     render(<SetupFlow onComplete={async () => {}} />);
     keRecovery();
     const frasa = kata().join(' ');
+    fireEvent.click(screen.getByRole('button', { name: /^Salin$/ }));
+    const tetap = await screen.findByRole('button', { name: 'Tetap salin' });
     vi.useFakeTimers();
     try {
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Salin/ })); });
+      await act(async () => { fireEvent.click(tetap); });
       expect(writeText).toHaveBeenCalledWith(frasa);
       await act(async () => { await vi.advanceTimersByTimeAsync(59_000); });
       expect(writeText).toHaveBeenCalledTimes(1);
@@ -210,6 +236,35 @@ describe('SetupFlow — langkah 3: Recovery Phrase 5 kata otomatis', () => {
   });
 });
 
+describe('SetupFlow — kuis verifikasi frasa (v2.5.0, audit #29)', () => {
+  it('setelah centang + Lanjut: 3 kolom kata pada posisi berbeda; kata salah ditolak dan tetap di kuis', () => {
+    render(<SetupFlow onComplete={async () => {}} />);
+    keRecovery();
+    const frasa = kata();
+    fireEvent.click(screen.getByRole('checkbox'));
+    lanjut();
+    const kolom = screen.getAllByRole('textbox', { name: /Kata ke-\d+/ });
+    expect(kolom).toHaveLength(3);
+    expect(new Set(kolom.map((k) => k.getAttribute('aria-label'))).size).toBe(3);
+    for (const k of kolom) fireEvent.change(k, { target: { value: 'salah' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/tidak cocok/);
+    expect(screen.queryByText('Vault siap dibuat!')).toBeNull();
+    lulusKuis(frasa.map((w) => `  ${w.toUpperCase()} `)); // huruf besar & spasi tepi tetap diterima
+    expect(screen.getByText('Vault siap dibuat!')).toBeInTheDocument();
+  });
+
+  it('"Lihat lagi" kembali ke daftar kata yang SAMA', () => {
+    render(<SetupFlow onComplete={async () => {}} />);
+    keRecovery();
+    const frasa = kata().join(' ');
+    fireEvent.click(screen.getByRole('checkbox'));
+    lanjut();
+    fireEvent.click(screen.getByRole('button', { name: /Lihat lagi/ }));
+    expect(kata().join(' ')).toBe(frasa);
+  });
+});
+
 describe('SetupFlow — langkah 4: Selesai', () => {
   it('ringkasan: password disamarkan sepanjang aslinya (min 12 titik), petunjuk, dan recovery TANPA menampilkan frasa', () => {
     render(<SetupFlow onComplete={async () => {}} />);
@@ -217,11 +272,12 @@ describe('SetupFlow — langkah 4: Selesai', () => {
     const kelimaKata = kata(); // kata yang benar-benar tampil di langkah 3
     fireEvent.click(screen.getByRole('checkbox'));
     lanjut();
+    lulusKuis(kelimaKata);
 
     const ringkasan = document.querySelector('.setup-summary') as HTMLElement;
     expect(within(ringkasan).getByText('•'.repeat(12))).toBeInTheDocument();
     expect(within(ringkasan).getByText('Nama kucing')).toBeInTheDocument();
-    expect(within(ringkasan).getByText('5 kata (dibuat otomatis)')).toBeInTheDocument();
+    expect(within(ringkasan).getByText('12 kata (dibuat otomatis)')).toBeInTheDocument();
     // frasa tidak dibocorkan ke ringkasan. Pencocokan TEKS UTUH per elemen (bukan substring): kata acak bisa
     // kebetulan menjadi bagian label ("word" ⊂ "Password", "over" ⊂ "Recovery") dan membuat test flaky.
     for (const k of kelimaKata) expect(within(ringkasan).queryByText(k)).toBeNull();
@@ -242,6 +298,7 @@ describe('SetupFlow — langkah 4: Selesai', () => {
     const frasaTampil = kata().join(' ');
     fireEvent.click(screen.getByRole('checkbox'));
     lanjut();
+    lulusKuis(frasaTampil.split(' '));
 
     fireEvent.click(screen.getByRole('button', { name: /Buat Vault Sekarang/ }));
     await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
@@ -256,6 +313,7 @@ describe('SetupFlow — langkah 4: Selesai', () => {
     const frasaBaru = kata().join(' ');
     fireEvent.click(screen.getByRole('checkbox'));
     lanjut();
+    lulusKuis(frasaBaru.split(' '));
     fireEvent.click(screen.getByRole('button', { name: /Buat Vault Sekarang/ }));
     await waitFor(() => expect(onComplete).toHaveBeenCalled());
     expect(onComplete.mock.calls[0][2]).toBe(frasaBaru);

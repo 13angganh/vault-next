@@ -8,9 +8,9 @@
  */
 
 import { useState } from 'react';
-import { Eye, EyeOff, ShieldCheck, KeyRound, ArrowRight, ArrowLeft, CheckCircle2, Copy, Check, RefreshCw } from 'lucide-react';
-import { generateRecoveryPhrase } from '@/lib/recoveryPhrase';
-import { copyToClipboard } from '@/lib/clipboard';
+import { Eye, EyeOff, ShieldCheck, KeyRound, ArrowRight, ArrowLeft, CheckCircle2, RefreshCw } from 'lucide-react';
+import { generateRecoveryPhrase, RECOVERY_WORD_COUNT } from '@/lib/recoveryPhrase';
+import { RecoveryWords, RecoveryPhraseQuiz, CopySecretButton } from '@/components/lock/RecoveryPhraseQuiz';
 import { Button } from '@/components/ui/primitives';
 import { MIN_MASTER_PW_LENGTH } from '@/lib/constants';
 
@@ -32,7 +32,6 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
   const [hint, setHint]           = useState('');
   const [recovery, setRecovery]   = useState('');
   const [saved, setSaved]         = useState(false);
-  const [copied, setCopied]       = useState(false);
   const goRecovery = () => {
     // v2.3.4 (temuan #10): petunjuk disimpan tanpa enkripsi → tolak bila memuat master password (tanpa beda huruf besar/kecil).
     setError('');
@@ -41,9 +40,9 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
     if (!recovery) setRecovery(generateRecoveryPhrase());
     setStep('recovery');
   };
-  const regenRecovery = () => { setRecovery(generateRecoveryPhrase()); setSaved(false); setCopied(false); };
-  // v2.3.0: frasa pemulihan = kunci ke seluruh brankas → clipboard dibersihkan otomatis setelah 60 detik
-  const copyRecovery = () => { copyToClipboard(recovery, { sensitive: true, ttlMs: 60_000 }).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }).catch(() => {}); };
+  const regenRecovery = () => { setRecovery(generateRecoveryPhrase()); setSaved(false); setQuizzing(false); };
+  // v2.5.0 (audit #29): sebelum lanjut, pengguna wajib lolos kuis 3 kata acak (centang saja tidak membuktikan apa pun).
+  const [quizzing, setQuizzing] = useState(false);
   const [error, setError]         = useState('');
   const [loading, setLoading]     = useState(false);
 
@@ -199,38 +198,36 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
       {step === 'recovery' && (
         <div className="setup-panel">
           <h3 className="setup-panel__title">Recovery Phrase</h3>
-          <p className="setup-panel__desc">
-            Ini satu-satunya cara memulihkan akses jika kamu lupa master password. Catat kelima kata ini
-            secara berurutan dan simpan di tempat aman. Jangan difoto atau dibagikan.
-          </p>
-          <div className="rp-words" role="list" aria-label="Recovery phrase">
-            {recovery.split(' ').map((w, i) => (
-              <div key={i} className="rp-word" role="listitem">
-                <span className="rp-word__num">{i + 1}</span>
-                <span className="rp-word__val">{w}</span>
+          {!quizzing ? (
+            <>
+              <p className="setup-panel__desc">
+                Ini satu-satunya cara memulihkan akses jika kamu lupa master password. Tulis {RECOVERY_WORD_COUNT} kata ini
+                secara berurutan di kertas dan simpan di tempat aman. Jangan difoto atau dibagikan.
+              </p>
+              <RecoveryWords phrase={recovery} />
+              <div className="rp-tools">
+                {/* v2.3.0: dibersihkan otomatis setelah 60 dtk; v2.5.0 (#29): peringatan riwayat clipboard dulu */}
+                <CopySecretButton text={recovery} ttlMs={60_000} />
+                <button type="button" className="rp-tool" onClick={regenRecovery}>
+                  <RefreshCw size={14} />Buat ulang
+                </button>
               </div>
-            ))}
-          </div>
-          <div className="rp-tools">
-            <button type="button" className="rp-tool" onClick={copyRecovery}>
-              {copied ? <Check size={14} /> : <Copy size={14} />}{copied ? 'Tersalin' : 'Salin'}
-            </button>
-            <button type="button" className="rp-tool" onClick={regenRecovery}>
-              <RefreshCw size={14} />Buat ulang
-            </button>
-          </div>
-          <label className="rp-ack">
-            <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-            <span>Saya sudah mencatat 5 kata ini di tempat yang aman</span>
-          </label>
-          <div className="setup-panel__row">
-            <Button variant="ghost" onClick={() => setStep('hint')} leftIcon={<ArrowLeft size={14} />}>
-              Kembali
-            </Button>
-            <Button variant="gold" style={{ flex: 1 }} disabled={!saved} onClick={() => setStep('done')} rightIcon={<ArrowRight size={15} />}>
-              Lanjut
-            </Button>
-          </div>
+              <label className="rp-ack">
+                <input type="checkbox" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
+                <span>Saya sudah mencatat {RECOVERY_WORD_COUNT} kata ini di tempat yang aman</span>
+              </label>
+              <div className="setup-panel__row">
+                <Button variant="ghost" onClick={() => setStep('hint')} leftIcon={<ArrowLeft size={14} />}>
+                  Kembali
+                </Button>
+                <Button variant="gold" style={{ flex: 1 }} disabled={!saved} onClick={() => setQuizzing(true)} rightIcon={<ArrowRight size={15} />}>
+                  Lanjut
+                </Button>
+              </div>
+            </>
+          ) : (
+            <RecoveryPhraseQuiz phrase={recovery} onPassed={() => { setQuizzing(false); setStep('done'); }} onBack={() => setQuizzing(false)} />
+          )}
         </div>
       )}
       {step === 'done' && (
@@ -243,7 +240,7 @@ export function SetupFlow({ onComplete }: SetupFlowProps) {
             {[
               { label: 'Password', value: '••••••' + (pw.length > 6 ? '•'.repeat(pw.length - 6) : '') },
               { label: 'Petunjuk', value: hint || '(tidak diset)' },
-              { label: 'Recovery', value: '5 kata (dibuat otomatis)' },
+              { label: 'Recovery', value: `${RECOVERY_WORD_COUNT} kata (dibuat otomatis)` },
             ].map((item) => (
               <div key={item.label} className="setup-summary__row">
                 <span className="setup-summary__label">{item.label}</span>

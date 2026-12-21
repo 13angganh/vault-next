@@ -280,11 +280,13 @@ describe('Kontrak 4 — vault pengguna lama (localStorage hasil v1.11.0) tetap t
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-describe('Kontrak 5 — vault BARU (frasa 5 kata otomatis): enkripsi sama, TANPA hash frasa (v2.3.1)', () => {
-  it('frasa otomatis: 5 kata huruf kecil; pulih meski huruf berbeda; recoveryHash TIDAK disimpan', async () => {
+// v2.5.0 (audit v2.4.0 #20): frasa vault BARU 12 kata (dulu 5). Enkripsi encMasterBySeed tidak berubah; frasa 5 kata lama
+// tetap memulihkan (Kontrak 4 + test "recovery phrase LAMA" di atas).
+describe('Kontrak 5 — vault BARU (frasa 12 kata otomatis): enkripsi sama, TANPA hash frasa (v2.3.1)', () => {
+  it('frasa otomatis: 12 kata huruf kecil; pulih meski huruf berbeda; recoveryHash TIDAK disimpan', async () => {
     const phrase = generateRecoveryPhrase();
-    expect(RECOVERY_WORD_COUNT).toBe(5);
-    expect(phrase.split(' ')).toHaveLength(5);
+    expect(RECOVERY_WORD_COUNT).toBe(12);
+    expect(phrase.split(' ')).toHaveLength(12);
     expect(phrase).toBe(phrase.toLowerCase());
 
     await setupVault({ masterPw: 'Pw-Baru-V2!', hint: 'h', recoveryPhrase: phrase });

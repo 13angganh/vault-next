@@ -55,6 +55,15 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); });
 
+/** v2.5.0 (audit #29): isi kuis 3 kata pembuatan vault dengan kata yang benar lalu lanjut. */
+function lulusKuis(frasa: string[]) {
+  for (const input of screen.getAllByRole('textbox', { name: /Kata ke-\d+/ })) {
+    const n = Number((input.getAttribute('aria-label') ?? '').replace(/\D+/g, ''));
+    fireEvent.change(input, { target: { value: frasa[n - 1] } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+}
+
 describe('LockScreen — panel awal', () => {
   it('belum ada data vault → langsung alur pembuatan vault (tanpa tab metode masuk)', () => {
     atur({ data: false });
@@ -395,12 +404,13 @@ describe('LockScreen — membuat vault baru (perakitan SetupFlow → setupVault)
       .getAllByRole('listitem').map((li) => li.querySelector('.rp-word__val')?.textContent).join(' ');
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    lulusKuis(frasa.split(' '));
     fireEvent.click(screen.getByRole('button', { name: /Buat Vault Sekarang/ }));
 
     await waitFor(() => expect(onUnlocked).toHaveBeenCalledWith(PAYLOAD, 'rahasia-uji-12'));
     expect(m.setupVault).toHaveBeenCalledWith({ masterPw: 'rahasia-uji-12', hint: 'Ayah', recoveryPhrase: frasa });
     expect(m.unlockVault).toHaveBeenCalledWith('rahasia-uji-12');
-    expect(frasa.split(' ')).toHaveLength(5);
+    expect(frasa.split(' ')).toHaveLength(12); // v2.5.0 (audit #20): dulu 5
   });
 });
 
@@ -448,8 +458,11 @@ describe('LockScreen — "Vault baru" pada perangkat yang sudah berisi vault (v2
     fireEvent.change(screen.getByPlaceholderText('Konfirmasi password…'), { target: { value: 'rahasia-uji-12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    const kataFrasa = within(screen.getByRole('list', { name: 'Recovery phrase' }))
+      .getAllByRole('listitem').map((li) => li.querySelector('.rp-word__val')?.textContent ?? '');
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Lanjut' }));
+    lulusKuis(kataFrasa);
     fireEvent.click(screen.getByRole('button', { name: /Buat Vault Sekarang/ }));
     await waitFor(() => expect(onUnlocked).toHaveBeenCalled());
     expect(m.setupVault).toHaveBeenCalledTimes(1);

@@ -114,13 +114,14 @@ export function ChangeMasterPasswordPanel({ onDone }: Props = {}) {
           <label className="form-label" htmlFor="cmp-phrase">Frasa pemulihan</label>
           <textarea id="cmp-phrase" className="input mono" rows={3} value={phrase}
             autoCapitalize="off" autoCorrect="off" spellCheck={false}
-            placeholder="Tempel 24 kata frasa pemulihan Anda"
+            placeholder="Ketik frasa pemulihan Anda (5 atau 12 kata)"
             onChange={(e) => { setPhrase(e.target.value); setError(''); }} disabled={loading || drop} />
           <p className="form-hint">Frasa menyimpan password; ia ikut diperbarui agar tetap bisa memulihkan vault ini.</p>
           <label className="form-hint" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <input type="checkbox" checked={drop} onChange={(e) => { setDrop(e.target.checked); setError(''); }} disabled={loading} />
             Saya tidak punya frasanya — buang pemulihan lewat frasa
           </label>
+          {drop && <p className="form-hint">Setelah itu buat frasa 12 kata baru lewat Pengaturan → Frasa pemulihan.</p>}
         </div>
       )}
 

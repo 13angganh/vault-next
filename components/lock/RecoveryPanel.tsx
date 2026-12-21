@@ -61,7 +61,7 @@ export function RecoveryPanel({ loading, error, onSubmit }: RecoveryPanelProps) 
           value={phrase}
           onChange={(e) => setPhrase(e.target.value)}
           onFocus={handleFocus}
-          placeholder="Ketikkan 5 kata recovery phrase, pisahkan spasi…"
+          placeholder="Ketikkan recovery phrase (5 atau 12 kata), pisahkan spasi…"
           rows={4}
           /* ── Keyboard autohide fixes ── */
           autoComplete="off"

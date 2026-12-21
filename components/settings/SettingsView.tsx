@@ -10,7 +10,7 @@
 import { useState, useCallback } from 'react';
 import {
   ArrowLeft, ChevronRight, Cloud, Fingerprint, HeartPulse, LayoutGrid, Moon, Sun, Timer, Save, Bell,
-  ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet, LockKeyhole, DatabaseZap,
+  ShieldCheck, KeyRound, Navigation, Trash2, Scale, Download, FileSpreadsheet, LockKeyhole, DatabaseZap, ScrollText,
 } from 'lucide-react';
 import { lsGet, LS_BIO_CRED_ID } from '@/lib/storage';
 import { hasPrfBlob } from '@/lib/bioPrf';
@@ -23,6 +23,7 @@ import { useInstallPrompt }   from '@/lib/hooks/useInstallPrompt';
 import { hasPinSetup }         from '@/lib/vaultService';
 import { PINSettingsPanel }    from '@/components/settings/PINSettingsPanel';
 import { ChangeMasterPasswordPanel } from '@/components/settings/ChangeMasterPasswordPanel';
+import { RecoveryPhrasePanel } from '@/components/settings/RecoveryPhrasePanel';
 import { WipeDataPanel }    from '@/components/settings/WipeDataPanel';
 import { CategoryManager }     from '@/components/settings/CategoryManager';
 import { BackupModal }         from '@/components/settings/BackupModal';
@@ -36,7 +37,7 @@ import { PanelSheet }          from '@/components/ui/PanelSheet';
 
 interface SettingsViewProps { onClose?: () => void }
 type Tone = 'gold' | 'teal' | 'blue' | 'red' | 'violet';
-type Sheet = null | 'theme' | 'nav' | 'lock' | 'backupInt' | 'pin' | 'changePw' | 'wipe' | 'health' | 'attribution' | 'csv';
+type Sheet = null | 'theme' | 'nav' | 'lock' | 'backupInt' | 'pin' | 'changePw' | 'recovery' | 'wipe' | 'health' | 'attribution' | 'csv';
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -157,6 +158,8 @@ export function SettingsView({ onClose }: SettingsViewProps) {
           <Group title="Keamanan">
             <Row icon={<Timer size={18} />} tone="gold" label="Kunci otomatis" value={lockLbl} onClick={() => setSheet('lock')} />
             <Row icon={<LockKeyhole size={18} />} tone="gold" label="Ubah master password" onClick={() => setSheet('changePw')} />
+            {/* v2.5.0 (audit #20): frasa 12 kata baru tanpa vault baru — juga untuk yang lupa frasa lamanya */}
+            <Row icon={<ScrollText size={18} />} tone="gold" label="Frasa pemulihan" desc="Buat frasa 12 kata baru" onClick={() => setSheet('recovery')} />
             <Row icon={<KeyRound size={18} />} tone="teal" label="PIN" value={pinOn ? 'Aktif' : 'Belum diatur'} onClick={() => setSheet('pin')} />
             {isWebAuthnSupported && (hasBioCredential ? (
               <>
@@ -202,6 +205,7 @@ export function SettingsView({ onClose }: SettingsViewProps) {
 
       {sheet === 'pin' && <PanelSheet title="PIN" icon={<KeyRound size={18} />} onClose={closeSheet}><PINSettingsPanel /></PanelSheet>}
       {sheet === 'changePw' && <PanelSheet title="Ubah master password" icon={<LockKeyhole size={18} />} onClose={closeSheet}><ChangeMasterPasswordPanel onDone={closeSheet} /></PanelSheet>}
+      {sheet === 'recovery' && <PanelSheet title="Frasa pemulihan" icon={<ScrollText size={18} />} onClose={closeSheet}><RecoveryPhrasePanel onDone={closeSheet} /></PanelSheet>}
       {sheet === 'wipe' && <PanelSheet title="Hapus semua data" icon={<DatabaseZap size={18} />} onClose={closeSheet}><WipeDataPanel /></PanelSheet>}
       {sheet === 'health' && <PanelSheet title="Kesehatan password" icon={<HeartPulse size={18} />} onClose={closeSheet}><HealthCheckPanel /></PanelSheet>}
       {sheet === 'csv' && <PanelSheet title="Impor dari CSV" icon={<FileSpreadsheet size={18} />} onClose={closeSheet}><CsvImportPanel /></PanelSheet>}

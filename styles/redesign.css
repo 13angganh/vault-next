@@ -103,6 +103,10 @@
 .rp-tool{flex:1;height:44px;display:inline-flex;gap:8px;align-items:center;justify-content:center;border-radius:14px;border:1px solid var(--border2);background:var(--bg-glass);color:var(--text2);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .rp-tool:active{transform:scale(.97)}
 .rp-ack{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;margin-bottom:16px;border-radius:14px;border:1px solid var(--border);font-size:13px;line-height:1.45;color:var(--text2);cursor:pointer}
+/* v2.5.0 (audit #29): kuis verifikasi frasa pemulihan */
+.rp-quiz{display:flex;flex-direction:column;gap:10px}
+.rp-quiz__row{display:flex;flex-direction:column;gap:6px}
+.rp-quiz__num{font-size:13px;font-weight:600;color:var(--text2)}
 .rp-ack input{width:20px;height:20px;margin-top:1px;flex:none;accent-color:var(--gold)}
 
 /* ── Modal, dialog, tombol, toast ── */
